@@ -289,6 +289,7 @@ export default function PaymentPage() {
                             paymentStatus={paymentStatus}
                             onSubmitPayment={handleSubmitPayment}
                             onOpenSupport={() => setIsSupportOpen(true)}
+                            onBack={() => navigate('/home')}
                         />
                     </div>
                 )}

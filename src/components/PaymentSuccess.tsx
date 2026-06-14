@@ -216,6 +216,13 @@ export default function PaymentSuccess({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={() => { window.location.href = '/home'; }}
+                className="flex items-center gap-1.5 px-3 py-2 bg-primary text-on-primary text-xs font-bold rounded-xl cursor-pointer transition-all hover:opacity-90"
+              >
+                <Home size={14} /> Back to Home
+              </button>
+              <button
+                type="button"
                 onClick={() => { window.print(); }}
                 className="flex items-center gap-1.5 px-3 py-2 border border-outline-variant/40 hover:bg-slate-50 text-xs font-bold text-on-surface-variant rounded-xl cursor-pointer transition-all"
               >
@@ -237,8 +244,8 @@ export default function PaymentSuccess({
                 onClick={() => setKeyHandoverTriggered(true)}
                 disabled={keyHandoverTriggered}
                 className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 ${keyHandoverTriggered
-                    ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-                    : "bg-teal-50 border border-teal-200 text-teal-700 hover:bg-teal-100 cursor-pointer"
+                  ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                  : "bg-teal-50 border border-teal-200 text-teal-700 hover:bg-teal-100 cursor-pointer"
                   }`}
               >
                 <Sparkles size={14} />

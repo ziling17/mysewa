@@ -17,7 +17,7 @@ export default function PaymentSummary({
   onOpenAdvisor,
   onOpenTerms
 }: PaymentSummaryProps) {
-  
+
   const formattedRent = property.monthlyRent.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
@@ -55,7 +55,7 @@ export default function PaymentSummary({
   };
 
   return (
-    <div 
+    <div
       className="sticky top-24 bg-white rounded-xl shadow-lg border border-outline-variant p-6 md:p-8 transition-transform duration-300"
       id="payment-summary-card"
     >
@@ -64,7 +64,7 @@ export default function PaymentSummary({
 
       {/* Bill Items list */}
       <div className="space-y-4 mb-6">
-        
+
         {/* Item 1: Rent */}
         <div className="flex justify-between items-center text-sm">
           <span className="text-on-surface-variant font-medium">First Month Rent</span>
@@ -103,9 +103,9 @@ export default function PaymentSummary({
 
       {/* Main Trigger buttons and validation feedback */}
       <div className="flex flex-col gap-4">
-        
+
         {summary.isValid ? (
-          <button 
+          <button
             onClick={onConfirmBooking}
             className="w-full bg-primary text-on-primary py-4 rounded-xl font-bold text-base shadow-md hover:bg-primary-container transition-all active:scale-95 duration-150 flex justify-center items-center gap-2 cursor-pointer cursor-pointer hover:shadow-lg"
             id="confirm-booking-btn"
@@ -115,7 +115,7 @@ export default function PaymentSummary({
           </button>
         ) : (
           <div className="flex flex-col gap-2">
-            <button 
+            <button
               disabled
               className="w-full bg-secondary-fixed text-on-secondary-fixed-variant py-4 rounded-xl font-bold text-base flex justify-center items-center gap-2 cursor-not-allowed opacity-60"
               id="confirm-booking-disabled-btn"
@@ -124,7 +124,7 @@ export default function PaymentSummary({
               <AlertCircle className="w-5 h-5 text-error" />
             </button>
             <p className="text-xs text-error font-medium text-center">
-              Please choose a lease duration of at least 6 months.
+              Please choose a lease duration of at least 30 days.
             </p>
           </div>
         )}
@@ -143,7 +143,7 @@ export default function PaymentSummary({
       </div>
 
       {/* Helpdesk Advisor prompt */}
-      <div 
+      <div
         onClick={onOpenAdvisor}
         className="mt-8 pt-6 border-t border-outline-variant cursor-pointer group hover:opacity-90 active:scale-[0.98] transition-all"
         id="advisor-help-launcher"

@@ -11,6 +11,7 @@ interface RentalSummaryProps {
   paymentStatus: PaymentStatus;
   onSubmitPayment: () => void;
   onOpenSupport: () => void;
+  onBack: () => void;
 }
 
 export default function RentalSummary({
@@ -18,6 +19,7 @@ export default function RentalSummary({
   paymentStatus,
   onSubmitPayment,
   onOpenSupport,
+  onBack,
 }: RentalSummaryProps) {
   const formatCurrency = (val: number) => {
     return `RM ${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -34,10 +36,16 @@ export default function RentalSummary({
     <div id="rental-summary-column" className="lg:col-span-5 flex flex-col gap-6 lg:sticky lg:top-24 select-none">
       <div className="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden border border-outline-variant/20">
         {/* Header Title Banner */}
-        <div className="p-5 bg-surface-container border-b border-outline-variant/10">
+        <div className="p-5 bg-surface-container border-b border-outline-variant/10 flex items-center justify-between">
           <h2 className="font-sans text-lg font-bold text-on-surface">
             Rental Summary
           </h2>
+          <button
+            onClick={onBack}
+            className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1 border border-blue-200 px-2 py-1 rounded-lg hover:bg-blue-50 transition-colors"
+          >
+            ← Back to Home
+          </button>
         </div>
 
         {/* Property Section */}
@@ -108,8 +116,8 @@ export default function RentalSummary({
             disabled={!isIdle}
             onClick={onSubmitPayment}
             className={`w-full h-12 text-white font-sans text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-md hover:scale-[1.01] active:scale-[0.98] cursor-pointer ${isIdle
-                ? "bg-primary hover:bg-opacity-95"
-                : "bg-slate-400 cursor-not-allowed"
+              ? "bg-primary hover:bg-opacity-95"
+              : "bg-slate-400 cursor-not-allowed"
               }`}
           >
             {isIdle ? (
