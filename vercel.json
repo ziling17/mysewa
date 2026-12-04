@@ -1,6 +1,7 @@
 {
   "functions": {
-    "api/match.ts": { "maxDuration": 30 }
+    "api/match.ts": { "maxDuration": 30 },
+    "api/chat.ts": { "maxDuration": 30 }
   },
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }

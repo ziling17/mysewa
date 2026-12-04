@@ -25,5 +25,6 @@ export const saveSession = (session: UserSession): void => {
 /** Logs out everywhere: clears the cached UI session and the Supabase session. */
 export const clearSession = (): void => {
     localStorage.removeItem(SESSION_KEY);
+    try { sessionStorage.removeItem('mysewa_smartmatch'); } catch { /* ignore */ }
     void supabase.auth.signOut();
 };

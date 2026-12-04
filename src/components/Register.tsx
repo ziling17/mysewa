@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShieldCheck, Compass, Eye, EyeOff, User, Building } from 'lucide-react';
 import { UserRole } from '../types';
 import { signUp, signOut } from '../lib/auth';
+import { PrivacyDialog, TermsDialog } from './PolicyDialogs';
 
 interface RegisterProps {
     onRegisterSuccess: (name: string, email: string, role: UserRole) => void;
@@ -15,6 +16,7 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }: Regis
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [agreeTerms, setAgreeTerms] = useState(false);
+    const [policy, setPolicy] = useState<'terms' | 'privacy' | null>(null);
     const [error, setError] = useState('');
     const [info, setInfo] = useState('');
     const [loading, setLoading] = useState(false);
@@ -123,7 +125,6 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }: Regis
                 <div className="mb-8">
                     <div className="text-xl font-bold text-brand-primary mb-1">MySewa</div>
                     <h2 className="text-3xl font-bold text-brand-on-background tracking-tight leading-tight">Create your account</h2>
-                    <p className="text-sm text-brand-on-surface-variant mt-1">Start your journey into a secure rental ecosystem.</p>
                 </div>
 
                 {error && (
@@ -229,7 +230,7 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }: Regis
                             onChange={(e) => setAgreeTerms(e.target.checked)}
                         />
                         <label className="text-xs text-brand-on-surface-variant leading-normal cursor-pointer" htmlFor="terms">
-                            I agree to the <a className="text-brand-primary font-semibold hover:underline" href="#terms">Terms of Service</a> and <a className="text-brand-primary font-semibold hover:underline" href="#privacy">Privacy Policy</a>.
+                            I agree to the <button type="button" onClick={(e) => { e.preventDefault(); setPolicy('terms'); }} className="text-brand-primary font-semibold hover:underline cursor-pointer">Terms of Service</button> and <button type="button" onClick={(e) => { e.preventDefault(); setPolicy('privacy'); }} className="text-brand-primary font-semibold hover:underline cursor-pointer">Privacy Policy</button>.
                         </label>
                     </div>
 
@@ -255,6 +256,8 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }: Regis
                     </p>
                 </div>
             </div>
+            {policy === 'terms' && <TermsDialog onClose={() => setPolicy(null)} />}
+            {policy === 'privacy' && <PrivacyDialog onClose={() => setPolicy(null)} />}
         </div>
     );
 }

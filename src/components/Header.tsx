@@ -1,6 +1,9 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useState } from 'react';
-import { Building2, Menu, X, CheckSquare } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { clearSession } from '../utils/sessionUtils';
+import SignOutDialog from './SignOutDialog';
+import { getUnreadCount } from '../lib/messages';
+import { Building2, Building, Menu, X, ChevronDown, UserRound, Power, CalendarCheck, MessageSquare } from 'lucide-react';
 
 interface HeaderProps {
   mode?: string;
@@ -25,14 +28,78 @@ export default function Header({
   setCurrentTab,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+
+  // Unread message count (refreshed every minute and whenever messages are read or sent)
+  useEffect(() => {
+    if (!userProfile) return;
+    const load = () => getUnreadCount().then(setUnread);
+    load();
+    const timer = setInterval(load, 60000);
+    window.addEventListener('mysewa:messages-changed', load);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('mysewa:messages-changed', load);
+    };
+  }, [userProfile?.name, userProfile?.role]);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  // Email of the signed-in account (shown under "Log out")
+  const signedInEmail = (() => {
+    try {
+      const saved = localStorage.getItem('mysewa_session');
+      return saved ? (JSON.parse(saved).email as string) : '';
+    } catch {
+      return '';
+    }
+  })();
+
+  // Close the account menu when clicking outside it or pressing Escape
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) setAccountMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAccountMenuOpen(false); };
+    document.addEventListener('mousedown', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [accountMenuOpen]);
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Dynamic Route Conditions
+  // One fixed menu per role, the same on every page
   const isLandingPage = location.pathname === '/';
-  const isDashboardPage = location.pathname === '/tenant-dashboard' || location.pathname === '/rental-history';
-  const isDetailOrMatch = location.pathname.startsWith('/property') || location.pathname === '/smartmatch';
   const isLandlordDashboard = location.pathname === '/landlord-dashboard';
+
+  type NavItem = { label: string; path?: string; tab?: string };
+  const navItems: NavItem[] = !userProfile
+    ? []
+    : [
+        // Same menu for tenants and landlords; landlord tools and My rentals are in the account menu
+        { label: 'Home', path: '/home' },
+        { label: 'AI Smart Match', path: '/smartmatch' },
+        { label: 'Map', path: '/map' },
+      ];
+
+
+  const isActive = (item: NavItem) => {
+    if (item.tab) return isLandlordDashboard && activeSection === item.tab;
+    if (item.path === '/properties') return location.pathname === '/properties' || location.pathname.startsWith('/property/');
+    return location.pathname === item.path;
+  };
+
+  const goTo = (item: NavItem) => {
+    setMobileMenuOpen(false);
+    if (item.tab && isLandlordDashboard) setCurrentTab?.(item.tab); // switch tab in place
+    else if (item.tab) navigate(item.path!, { state: { tab: item.tab } }); // open the dashboard on that tab
+    else if (item.path) navigate(item.path);
+  };
 
   const handleLogoClick = () => {
     if (userProfile) {
@@ -42,13 +109,22 @@ export default function Header({
     }
   };
 
-  const handleProfileClick = () => {
-    if (userProfile?.role === 'landlord') {
-      navigate('/landlord-dashboard'); // Fallback structure for Landlords
-    } else {
-      navigate('/tenant-dashboard');   // Default workspace target
-    }
+  // Ask first, then sign out
+  const askSignOut = () => {
+    setAccountMenuOpen(false);
+    setMobileMenuOpen(false);
+    setSignOutOpen(true);
   };
+
+  const confirmSignOut = () => {
+    setSignOutOpen(false);
+    clearSession();
+    navigate('/');
+  };
+
+  // Everyone's account page is My Account (landlords reach their dashboard from the menu)
+  const handleProfileClick = () => navigate('/tenant-dashboard');
+
 
   return (
     <header className="bg-white/95 sticky top-0 z-50 border-b border-brand-border/60 backdrop-blur-md shadow-sm transition-all duration-300">
@@ -72,59 +148,18 @@ export default function Header({
         {/* DESKTOP NAVIGATION CONTENT                                 */}
         {/* ========================================================= */}
 
-        {/* 2. Tenant Dashboard Navigation (2 items) */}
-        {isDashboardPage && (
+        {navItems.length > 0 && (
           <div className="hidden md:flex items-center gap-8">
-            <button
-              onClick={() => navigate('/tenant-dashboard')}
-              className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${location.pathname === '/tenant-dashboard' ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary hover:border-brand-primary/40'}`}
-            >
-              Dashboard
-            </button>
-            <button
-              onClick={() => navigate('/rental-history')}
-              className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${location.pathname === '/rental-history' ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary hover:border-brand-primary/40'}`}
-            >
-              Rental History
-            </button>
-          </div>
-        )}
-
-        {/* 3. Detail or Match Navigation */}
-        {isDetailOrMatch && (
-          <div className="hidden md:flex items-center gap-8">
-            <button
-              onClick={() => {
-                const lastId = localStorage.getItem('last_property_id');
-                navigate(lastId ? `/property/${lastId}` : '/properties');
-              }}
-              className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${location.pathname.startsWith('/property') ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary'}`}
-            >
-              Properties Details
-            </button>
-            <button
-              onClick={() => navigate('/smartmatch')}
-              className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${location.pathname === '/smartmatch' ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary'}`}
-            >
-              AI Smart Match
-            </button>
-          </div>
-        )}
-
-        {isLandlordDashboard && (
-          <div className="hidden md:flex items-center gap-8">
-            <button
-              onClick={() => setCurrentTab?.('dashboard')}
-              className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${activeSection === 'dashboard' ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary hover:border-brand-primary/40'}`}
-            >
-              Dashboard
-            </button>
-            <button
-              onClick={() => setCurrentTab?.('properties')}
-              className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${activeSection === 'properties' ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary hover:border-brand-primary/40'}`}
-            >
-              Properties
-            </button>
+            {navItems.map((item) => (
+              <button
+                key={item.label}
+                onClick={() => goTo(item)}
+                aria-current={isActive(item) ? 'page' : undefined}
+                className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${isActive(item) ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary hover:border-brand-primary/40'}`}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
         )}
 
@@ -133,33 +168,89 @@ export default function Header({
         {/* ========================================================= */}
         <div className="hidden md:flex items-center gap-4">
           {userProfile ? (
-            /* AFTER LOGIN: Renders profile dashboard redirect context block */
-            <div
-              onClick={handleProfileClick}
-              className="flex items-center gap-3 bg-brand-light-blue py-1.5 pl-3 pr-2.5 rounded-full border border-brand-border/80 cursor-pointer hover:bg-brand-primary/5 hover:border-brand-primary/30 transition-all duration-200 group animate-fade-in"
-              title="Go to Dashboard"
-            >
-              <div className="flex flex-col text-right">
-                <span className="text-xs font-bold text-brand-dark tracking-tight group-hover:text-brand-primary transition-colors">
-                  {userProfile.name}
-                </span>
-                {userProfile.role === 'tenant' ? (
-                  <span className="text-[10px] text-brand-primary font-bold flex items-center justify-end gap-0.5">
-                    <CheckSquare className="w-2.5 h-2.5 text-brand-primary fill-brand-primary/20" />
-                    Verified Score: {userProfile.score || 0}%
+            /* AFTER LOGIN: account menu (My account / Log out) */
+            <div className="relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen(!accountMenuOpen)}
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                className="relative flex items-center gap-3 bg-brand-light-blue py-1.5 pl-3 pr-2.5 rounded-full border border-brand-border/80 cursor-pointer hover:bg-brand-primary/5 hover:border-brand-primary/30 transition-all duration-200 group"
+              >
+                <div className="flex flex-col text-right">
+                  <span className="text-xs font-bold text-brand-dark tracking-tight group-hover:text-brand-primary transition-colors">
+                    {userProfile.name}
                   </span>
-                ) : (
-                  <span className="text-[10px] text-emerald-600 font-bold uppercase tracking-wider">
-                    Verified Landlord
+                  <span className="text-[10px] text-brand-primary font-bold uppercase tracking-wider">
+                    {userProfile.role === 'tenant' ? 'Tenant' : 'Landlord'}
+                  </span>
+                </div>
+                <div
+                  className="w-8 h-8 rounded-full bg-brand-primary text-white flex items-center justify-center font-semibold text-xs shadow-sm"
+                  id="user-dashboard-avatar"
+                >
+                  {userProfile.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+                {unread > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center" aria-label={`${unread} unread conversations`}>
+                    {unread > 9 ? '9+' : unread}
                   </span>
                 )}
-              </div>
-              <div
-                className="w-8 h-8 rounded-full bg-brand-primary text-white flex items-center justify-center font-semibold text-xs shadow-sm group-hover:scale-105 transition-transform"
-                id="user-dashboard-avatar"
-              >
-                {userProfile.name.split(' ').map((n: string) => n[0]).join('')}
-              </div>
+                <ChevronDown className={`w-4 h-4 text-brand-dark-text transition-transform ${accountMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {accountMenuOpen && (
+                <div role="menu" className="absolute right-0 mt-2 w-56 bg-white rounded-xl border border-brand-border/60 shadow-lg py-1.5 z-50 animate-fade-in">
+                  <div className="px-4 py-2 border-b border-brand-border/40">
+                    <p className="text-sm font-bold text-brand-dark truncate">{userProfile.name}</p>
+                    <p className="text-xs text-brand-dark-text">{userProfile.role === 'tenant' ? 'Tenant account' : 'Landlord account'}</p>
+                  </div>
+                  <button
+                    role="menuitem"
+                    onClick={() => { setAccountMenuOpen(false); navigate('/messages'); }}
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-brand-dark hover:bg-brand-light-blue cursor-pointer"
+                  >
+                    <MessageSquare className="w-4 h-4" /> Messages
+                    {unread > 0 && <span className="ml-auto text-[10px] font-bold bg-red-500 text-white rounded-full px-1.5 py-0.5">{unread}</span>}
+                  </button>
+                  {userProfile.role === 'landlord' && (
+                    <button
+                      role="menuitem"
+                      onClick={() => { setAccountMenuOpen(false); navigate('/landlord-dashboard'); }}
+                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-brand-dark hover:bg-brand-light-blue cursor-pointer"
+                    >
+                      <Building className="w-4 h-4" /> Manage properties
+                    </button>
+                  )}
+                  <button
+                    role="menuitem"
+                    onClick={() => { setAccountMenuOpen(false); navigate('/rental-history'); }}
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-brand-dark hover:bg-brand-light-blue cursor-pointer"
+                  >
+                    <CalendarCheck className="w-4 h-4" /> My rentals
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => { setAccountMenuOpen(false); navigate('/tenant-dashboard'); }}
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-brand-dark hover:bg-brand-light-blue cursor-pointer"
+                  >
+                    <UserRound className="w-4 h-4" /> My account
+                  </button>
+                  <div className="border-t border-brand-border/40 my-1" />
+                  <button
+                    role="menuitem"
+                    onClick={askSignOut}
+                    title={signedInEmail}
+                    className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-brand-light-blue cursor-pointer"
+                  >
+                    <Power className="w-5 h-5 text-brand-dark-text mt-0.5 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-sm text-brand-dark">Sign out</span>
+                      {signedInEmail && <span className="block text-xs text-brand-dark-text truncate">{signedInEmail}</span>}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             /* BEFORE LOGIN ONLY: Hides entirely once authenticated */
@@ -207,68 +298,38 @@ export default function Header({
         <div className="md:hidden bg-white border-t border-brand-border/50 py-4 px-6 animate-fade-in shadow-inner">
           <div className="flex flex-col gap-4">
 
-            {/* Mobile Dashboard items */}
-            {isDashboardPage && (
-              <>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); navigate('/tenant-dashboard'); }}
-                  className={`text-left font-bold py-1 ${location.pathname === '/tenant-dashboard' ? 'text-brand-primary' : 'text-brand-dark'}`}
-                >
-                  Dashboard
-                </button>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); navigate('/rental-history'); }}
-                  className={`text-left font-bold py-1 ${location.pathname === '/rental-history' ? 'text-brand-primary' : 'text-brand-dark'}`}
-                >
-                  Rental History
-                </button>
-              </>
-            )}
+            {navItems.map((item) => (
+              <button
+                key={item.label}
+                onClick={() => goTo(item)}
+                className={`text-left font-bold py-1 ${isActive(item) ? 'text-brand-primary' : 'text-brand-dark hover:text-brand-primary'}`}
+              >
+                {item.label}
+              </button>
+            ))}
 
-            {/* Mobile Property details items */}
-            {isDetailOrMatch && (
-              <>
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    const lastId = localStorage.getItem('last_property_id');
-                    navigate(lastId ? `/property/${lastId}` : '/properties');
-                  }}
-                  className="text-left font-bold text-brand-dark hover:text-brand-primary py-1"
-                >
-                  Properties Details
-                </button>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); navigate('/smartmatch'); }}
-                  className="text-left font-bold text-brand-dark hover:text-brand-primary py-1"
-                >
-                  AI Smart Match
-                </button>
-              </>
+            {userProfile && (
+              <button onClick={() => { setMobileMenuOpen(false); navigate('/messages'); }} className={`text-left font-bold py-1 flex items-center gap-2 ${location.pathname === '/messages' ? 'text-brand-primary' : 'text-brand-dark hover:text-brand-primary'}`}>
+                <MessageSquare className="w-4 h-4" /> Messages
+                {unread > 0 && <span className="text-[10px] font-bold bg-red-500 text-white rounded-full px-1.5 py-0.5">{unread}</span>}
+              </button>
             )}
-
-            {isLandlordDashboard && (
-              <>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); setCurrentTab?.('dashboard'); }}
-                  className="text-left font-bold text-brand-dark hover:text-brand-primary py-1"
-                >
-                  Dashboard
-                </button>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); setCurrentTab?.('properties'); }}
-                  className="text-left font-bold text-brand-dark hover:text-brand-primary py-1"
-                >
-                  Properties
-                </button>
-              </>
+            {userProfile && (
+              <button onClick={() => { setMobileMenuOpen(false); navigate('/rental-history'); }} className={`text-left font-bold py-1 flex items-center gap-2 ${location.pathname === '/rental-history' ? 'text-brand-primary' : 'text-brand-dark hover:text-brand-primary'}`}>
+                <CalendarCheck className="w-4 h-4" /> My rentals
+              </button>
+            )}
+            {userProfile?.role === 'landlord' && (
+              <button onClick={() => { setMobileMenuOpen(false); navigate('/landlord-dashboard'); }} className={`text-left font-bold py-1 flex items-center gap-2 ${isLandlordDashboard ? 'text-brand-primary' : 'text-brand-dark hover:text-brand-primary'}`}>
+                <Building className="w-4 h-4" /> Manage properties
+              </button>
             )}
 
             <hr className="border-brand-border/50" />
 
             {/* Mobile Auth Management Footer */}
             {userProfile ? (
-              /* AFTER LOGIN: Only show profile link card, absolutely no log out choices */
+              /* AFTER LOGIN: account link + log out */
               <div className="flex flex-col gap-3">
                 <div
                   onClick={() => { setMobileMenuOpen(false); handleProfileClick(); }}
@@ -279,9 +340,19 @@ export default function Header({
                   </div>
                   <div>
                     <p className="text-sm font-bold text-brand-dark">{userProfile.name}</p>
-                    <p className="text-xs text-brand-primary font-semibold">View My Dashboard →</p>
+                    <p className="text-xs text-brand-primary font-semibold">My account →</p>
                   </div>
                 </div>
+                <button
+                  onClick={askSignOut}
+                  className="flex items-start gap-3 text-left py-1"
+                >
+                  <Power className="w-5 h-5 text-brand-dark-text mt-0.5 shrink-0" />
+                  <span className="min-w-0">
+                    <span className="block text-sm text-brand-dark">Sign out</span>
+                    {signedInEmail && <span className="block text-xs text-brand-dark-text truncate">{signedInEmail}</span>}
+                  </span>
+                </button>
               </div>
             ) : (
               /* BEFORE LOGIN: Fallback registration block buttons */
@@ -306,6 +377,15 @@ export default function Header({
             )}
           </div>
         </div>
+      )}
+      {userProfile && (
+        <SignOutDialog
+          open={signOutOpen}
+          role={userProfile.role}
+          email={signedInEmail}
+          onCancel={() => setSignOutOpen(false)}
+          onConfirm={confirmSignOut}
+        />
       )}
     </header>
   );

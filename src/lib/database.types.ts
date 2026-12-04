@@ -43,6 +43,12 @@ export interface DBProperty {
   sdg_aligned: boolean;
   transit_friendly: boolean;
   pet_friendly: boolean;
+  deposit_refundable?: boolean;
+  booking_fee?: number;
+  latitude: number | null;
+  longitude: number | null;
+  postcode: string | null;
+  state: string | null;
   stability_score: number | null;
   rating: number | null;
   reviews_count: number;

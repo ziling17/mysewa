@@ -185,6 +185,7 @@ export function mapDBPropertyToDetailProperty(db: DBPropertyFull): DetailPropert
     verified: db.is_verified,
     monthlyRent: db.monthly_rent,
     bedrooms: String(db.bedrooms),
+    bathrooms: db.bathrooms,
     size: db.sqft ? `${db.sqft} sqft` : '',
     deposit: db.security_deposit,
     images,

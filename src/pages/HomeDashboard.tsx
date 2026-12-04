@@ -191,14 +191,11 @@ export default function HomeDashboard() {
                     <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
                         Hi {session.name.split(' ')[0]}, find your next home
                     </h1>
-                    <p className="text-on-surface-variant text-base md:text-lg max-w-2xl">
-                        Search by area or building name, or let Smart Match pick homes for you.
-                    </p>
                     <form
                         onSubmit={(e) => { e.preventDefault(); search(searchQuery); }}
                         className="relative w-full max-w-2xl"
                     >
-                        <Search size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <Search size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
                         <input
                             type="text"
                             value={searchQuery}
@@ -216,7 +213,7 @@ export default function HomeDashboard() {
                     </form>
                     {popularCities.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                            <span className="text-slate-400 uppercase tracking-widest text-[10px]">Popular areas:</span>
+                            <span className="text-slate-500 uppercase tracking-widest text-[10px]">Popular areas:</span>
                             {popularCities.map((city) => (
                                 <button
                                     key={city}
@@ -256,12 +253,20 @@ export default function HomeDashboard() {
                             <h2 className="text-2xl font-bold">Latest homes</h2>
                             <p className="text-sm text-on-surface-variant">Newly listed on MySewa</p>
                         </div>
-                        <button
-                            onClick={() => navigate('/properties')}
-                            className="text-sm font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                            View all <ArrowRight size={16} />
-                        </button>
+                        <div className="flex items-center gap-4">
+                            <button
+                                onClick={() => navigate('/map')}
+                                className="text-sm font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                                <MapPin size={16} /> View on map
+                            </button>
+                            <button
+                                onClick={() => navigate('/properties')}
+                                className="text-sm font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                                View all <ArrowRight size={16} />
+                            </button>
+                        </div>
                     </div>
                     {loading ? (
                         <p className="text-sm text-slate-500">Loading homes...</p>

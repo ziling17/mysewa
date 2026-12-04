@@ -163,6 +163,7 @@ export interface DetailProperty {
   verified: boolean;
   monthlyRent: number;
   bedrooms: string;
+  bathrooms?: number;
   size: string;
   deposit: number;
   images: string[];
@@ -331,7 +332,7 @@ export interface LandlordProfile {
   isVerified: boolean;
 }
 
-export interface Property {
+export interface ManagedProperty {
   id: string;
   name: string;
   address: string;
@@ -374,7 +375,7 @@ export interface Payment {
   method: string;
 }
 
-export interface Inquiry {
+export interface LandlordInquiry {
   id: string;
   senderName: string;
   senderEmail: string;
@@ -383,10 +384,10 @@ export interface Inquiry {
   content: string;
   timestamp: string;
   status: InquiryStatus;
-  messages: ChatMessage[];
+  messages: LandlordChatMessage[];
 }
 
-export interface ChatMessage {
+export interface LandlordChatMessage {
   id: string;
   sender: 'tenant' | 'landlord';
   text: string;

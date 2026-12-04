@@ -106,9 +106,9 @@ export async function getUserProfileByEmail(email: string): Promise<DBUser | nul
 
 export interface ProfileUpdateInput {
   name?: string;
-  phone?: string;
-  avatar_url?: string;
-  description?: string;
+  phone?: string | null; // null clears the value
+  avatar_url?: string | null;
+  description?: string | null;
 }
 
 export async function updateUserProfile(userId: string, updates: ProfileUpdateInput): Promise<boolean> {
@@ -127,4 +127,43 @@ export async function updatePassword(newPassword: string): Promise<boolean> {
     return false;
   }
   return true;
+}
+
+
+// Messages we raise ourselves in the database functions use code P0001 / 28000
+// and are safe to show. Anything else is a technical error: log it, show a general message.
+function friendlyRpcError(error: { code?: string; message: string }): string {
+  if (error.code === 'P0001' || error.code === '28000') return error.message;
+  console.error('Database function error:', error);
+  return 'Something went wrong. Please try again later.';
+}
+
+// ----------------------------------------------------------------
+// ROLE UPGRADE (tenant -> landlord), checked by the database function
+// ----------------------------------------------------------------
+
+export async function becomeLandlord(): Promise<{ ok: boolean; error: string | null }> {
+  const { data, error } = await supabase.rpc('become_landlord');
+  if (error) return { ok: false, error: friendlyRpcError(error) };
+  return { ok: data === 'upgraded' || data === 'already_landlord', error: null };
+}
+
+/** Landlord -> tenant (only allowed when they have no listings). */
+export async function stopBeingLandlord(): Promise<{ ok: boolean; error: string | null }> {
+  const { data, error } = await supabase.rpc('stop_being_landlord');
+  if (error) return { ok: false, error: friendlyRpcError(error) };
+  return { ok: data === 'downgraded' || data === 'already_tenant', error: null };
+}
+
+/**
+ * Permanently deletes the signed-in user's account.
+ * The password is checked again first; the database refuses while bookings or leases are active.
+ */
+export async function deleteMyAccount(email: string, password: string): Promise<{ ok: boolean; error: string | null }> {
+  const { error: pwError } = await supabase.auth.signInWithPassword({ email, password });
+  if (pwError) return { ok: false, error: 'Your password is not correct.' };
+
+  const { data, error } = await supabase.rpc('delete_my_account');
+  if (error) return { ok: false, error: friendlyRpcError(error) };
+  return { ok: data === 'deleted', error: null };
 }

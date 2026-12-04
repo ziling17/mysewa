@@ -18,6 +18,9 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 export type Priority = 'safety' | 'price' | 'transit';
 
+export const HOME_TYPES = ['Condominium', 'Apartment', 'Studio', 'Townhouse', 'Landed House', 'Duplex'] as const;
+export type HomeType = (typeof HOME_TYPES)[number];
+
 export interface MatchPreferences {
   budget: number; // maximum monthly rent (RM); above 10,000 means no limit
   city: string;
@@ -27,6 +30,7 @@ export interface MatchPreferences {
   maxSqft: number; // 0 = no maximum
   priorities: Priority[]; // what matters most (can be several)
   pets: boolean; // must allow pets
+  types: HomeType[]; // wanted home types (empty = any)
   notes: string;
 }
 
@@ -42,6 +46,7 @@ export interface MatchItem {
   stabilityScore: number;
   verified: boolean;
   image: string;
+  type: string | null;
   reason: string;
 }
 
@@ -125,6 +130,9 @@ export function validatePreferences(body: any): MatchPreferences {
     maxSqft,
     priorities,
     pets: body.pets === true,
+    types: Array.isArray(body.types)
+      ? (Array.from(new Set(body.types.filter((x: unknown) => (HOME_TYPES as readonly string[]).includes(x as string)))) as HomeType[])
+      : [],
     notes: cleanText(body.notes, 300),
   };
 }
@@ -244,6 +252,7 @@ function toItem(c: Candidate, score: number, reason: string): MatchItem {
     stabilityScore: c.stability_score ?? 0,
     verified: c.is_verified,
     image: images[0]?.image_url ?? '',
+    type: c.property_type,
     reason,
   };
 }
@@ -322,6 +331,7 @@ async function rankWithGemini(
       bathrooms: prefs.bathrooms || 'any',
       size_sqft: prefs.minSqft || prefs.maxSqft ? `${prefs.minSqft || 'any'} to ${prefs.maxSqft || 'any'}` : 'any',
       must_allow_pets: prefs.pets,
+      home_types: prefs.types.length ? prefs.types : 'any',
       most_important: prefs.priorities.length ? prefs.priorities : ['balanced'],
       extra_wishes: prefs.notes || 'none',
     }) +
@@ -340,7 +350,7 @@ async function rankWithGemini(
         temperature: 0.2,
         maxOutputTokens: 2048,
         ...(withThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
-        abortSignal: AbortSignal.timeout(25000),
+        abortSignal: AbortSignal.timeout(9000),
       },
     });
 
@@ -412,6 +422,7 @@ export async function handleMatch(authHeader: string | undefined, body: unknown,
     )
     .lte('monthly_rent', prefs.budget > 10000 ? 1_000_000 : Math.round(prefs.budget * 1.1)) // at most 10% over budget
     .neq('status', 'Maintenance')
+    .in('property_type', prefs.types.length ? prefs.types : [...HOME_TYPES])
     .limit(60);
   if (error) throw new HttpError(500, 'Could not load listings.');
 
@@ -435,7 +446,19 @@ export async function handleMatch(authHeader: string | undefined, body: unknown,
   if (!apiKey) return fallback();
   try {
     const list = candidates.map((x) => x.c);
-    const ranked = sanitizeAiMatches(await rankWithGemini(apiKey, env.GEMINI_MODEL || 'gemini-4-hydrogen', prefs, list), list);
+    // Try the main model, then lighter models that are often less busy.
+    const models = [env.GEMINI_MODEL || 'gemini-4-hydrogen', env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+    let raw: { id: string; score: number; reason: string }[] | null = null;
+    for (const model of models) {
+      try {
+        raw = await rankWithGemini(apiKey, model, prefs, list);
+        break;
+      } catch (err) {
+        console.error(`Smart Match: ${model} failed:`, String((err as Error).message).slice(0, 200));
+      }
+    }
+    if (!raw) return fallback();
+    const ranked = sanitizeAiMatches(raw, list);
     if (ranked.length === 0) return fallback();
     const byId = new Map(list.map((c) => [c.id, c]));
     return {

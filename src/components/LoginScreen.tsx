@@ -57,9 +57,11 @@ export default function LoginScreen({ onLoginSuccess, onRegisterClick }: LoginSc
       return;
     }
 
-    if (session.role !== role) {
+    // Landlords can also rent, so they may log in with either tab.
+    // A tenant account cannot open the landlord side until it is upgraded.
+    if (role === 'landlord' && session.role === 'tenant') {
       await signOut();
-      setErrorStatus(`This account is registered as a ${session.role}. Please use the ${session.role === 'landlord' ? 'Landlord' : 'Tenant'} tab.`);
+      setErrorStatus('This is a tenant account. To list homes, log in with the Tenant tab and choose "Become a landlord" in My Account.');
       return;
     }
 
@@ -79,7 +81,6 @@ export default function LoginScreen({ onLoginSuccess, onRegisterClick }: LoginSc
 
         <div className="text-center mb-6">
           <h1 className="font-bold text-3xl text-on-surface mb-1">Welcome back</h1>
-          <p className="text-sm text-on-surface-variant">Access your secure rental dashboard</p>
         </div>
 
         {/* Role Selection Tabs */}

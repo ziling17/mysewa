@@ -13,36 +13,17 @@ import {
     PropertyInput,
 } from '../lib/properties';
 import { DBPropertyFull } from '../lib/database.types';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
-import DashboardView from '../components/LandlordDashboardView';
+import LandlordOverview from '../components/LandlordOverview';
+import LandlordBookings from '../components/LandlordBookings';
 import PropertiesView from '../components/LandlordPropertiesView';
-import LeasesView from '../components/LandlordLeasesView';
-import PaymentsView from '../components/LandlordPaymentsView';
-import InquiryDetailModal from '../components/InquiryDetailModal';
-import AccountSettingsModal from '../components/AccountSettingsModal';
 
 import { Plus } from 'lucide-react';
 
-import {
-    LandlordProfile,
-    Property,
-    Lease,
-    Payment,
-    Inquiry,
-    ChatMessage,
-    InquiryStatus,
-    LeaseStatus,
-    PaymentStatus
-} from '../types';
+import { ManagedProperty as Property } from '../types';
 
-import {
-    INITIAL_PROFILE,
-    INITIAL_LEASES,
-    INITIAL_PAYMENTS,
-    INITIAL_INQUIRIES
-} from '../landlordData';
 
 // Database row -> the property shape used by the landlord dashboard
 function toLandlordProperty(row: DBPropertyFull): Property {
@@ -95,20 +76,26 @@ export default function LandlordDashboard() {
     })();
 
     // Navigation State
-    const [currentTab, setCurrentTab] = useState<string>('dashboard');
-
-    // Core Data States
-    const [profile, setProfile] = useState<LandlordProfile>(() => {
-        try {
-            const s = localStorage.getItem('mysewa_landlord_profile');
-            return s ? JSON.parse(s) : INITIAL_PROFILE;
-        } catch { return INITIAL_PROFILE; }
-    });
+    const location = useLocation();
+    // Opened from a home's page with #bookings: scroll to the Bookings section once it is drawn
+    useEffect(() => {
+        if (location.hash !== '#bookings') return;
+        const t = setTimeout(() => document.getElementById('bookings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 600);
+        return () => clearTimeout(t);
+    }, [location.hash]);
+    const navState = location.state as { openAddProperty?: boolean; tab?: string; published?: string; updated?: string } | null;
+    const arrivedToAdd = !!navState?.openAddProperty;
+    const [currentTab, setCurrentTab] = useState<string>(
+        arrivedToAdd || navState?.tab === 'properties' ? 'properties' : 'dashboard'
+    );
 
     // Properties are stored in the Supabase database (scoped to this landlord by RLS)
     const [properties, setProperties] = useState<Property[]>([]);
     const [landlordId, setLandlordId] = useState<string | null>(null);
-    const [openAddModal, setOpenAddModal] = useState(false);
+    // Arriving from "Become a landlord": open the Add property form straight away
+    const [openAddModal, setOpenAddModal] = useState<boolean>(arrivedToAdd);
+    // Bumped after any change to a listing so the overview stats reload
+    const [statsVersion, setStatsVersion] = useState(0);
 
     useEffect(() => {
         (async () => {
@@ -120,49 +107,6 @@ export default function LandlordDashboard() {
         })();
     }, []);
 
-    const [leases, setLeases] = useState<Lease[]>(() => {
-        try {
-            const s = localStorage.getItem('mysewa_landlord_leases');
-            return s ? JSON.parse(s) : INITIAL_LEASES;
-        } catch { return INITIAL_LEASES; }
-    });
-
-    const [payments, setPayments] = useState<Payment[]>(() => {
-        try {
-            const s = localStorage.getItem('mysewa_landlord_payments');
-            return s ? JSON.parse(s) : INITIAL_PAYMENTS;
-        } catch { return INITIAL_PAYMENTS; }
-    });
-
-    const [inquiries, setInquiries] = useState<Inquiry[]>(() => {
-        try {
-            const s = localStorage.getItem('mysewa_landlord_inquiries');
-            return s ? JSON.parse(s) : INITIAL_INQUIRIES;
-        } catch { return INITIAL_INQUIRIES; }
-    });
-
-    // Modal States
-    const [selectedInquiry, setSelectedInquiry] = useState<Inquiry | null>(null);
-    const [isInquiryModalOpen, setIsInquiryModalOpen] = useState(false);
-    const [isAccountSettingsOpen, setIsAccountSettingsOpen] = useState(false);
-
-    // Persist to localStorage
-    const saveToStorage = (key: string, data: any) => {
-        try { localStorage.setItem(key, JSON.stringify(data)); }
-        catch (e) { console.error(`Failed to save ${key}:`, e); }
-    };
-
-    useEffect(() => { saveToStorage('mysewa_landlord_profile', profile); }, [profile]);
-    useEffect(() => { saveToStorage('mysewa_landlord_leases', leases); }, [leases]);
-    useEffect(() => { saveToStorage('mysewa_landlord_payments', payments); }, [payments]);
-    useEffect(() => { saveToStorage('mysewa_landlord_inquiries', inquiries); }, [inquiries]);
-
-    // ── Profile ────────────────────────────────────────────────────────
-
-    const handleSaveProfile = (updated: LandlordProfile) => {
-        setProfile(updated);
-    };
-
     // ── Properties ─────────────────────────────────────────────────────
 
     const handleAddProperty = async (newProp: Property) => {
@@ -171,6 +115,7 @@ export default function LandlordDashboard() {
         if (!id) { alert('Could not save the property. Please check the details and try again.'); return; }
         await setPropertyAmenities(id, newProp.amenities ?? []);
         setProperties(prev => [{ ...newProp, id }, ...prev]);
+        setStatsVersion(v => v + 1);
     };
 
     const handleUpdateProperty = async (updated: Property) => {
@@ -182,108 +127,16 @@ export default function LandlordDashboard() {
             await setPropertyAmenities(updated.id, updated.amenities ?? []);
         }
         setProperties(prev => prev.map(p => p.id === updated.id ? updated : p));
+        setStatsVersion(v => v + 1);
     };
 
     const handleDeleteProperty = async (id: string) => {
-        if (!window.confirm('Delete this property? Its bookings, leases and payment records will also be removed.')) return;
+        if (!window.confirm('Delete this property? Its bookings and messages will also be removed.')) return;
         const ok = await deleteProperty(id);
         if (!ok) { alert('Could not delete the property.'); return; }
         setProperties(prev => prev.filter(p => p.id !== id));
+        setStatsVersion(v => v + 1);
     };
-
-    // ── Leases ─────────────────────────────────────────────────────────
-
-    const handleAddLease = (newLease: Lease) => {
-        setLeases(prev => [newLease, ...prev]);
-        const target = properties.find(p => p.id === newLease.propertyId);
-        if (target && newLease.status === 'Active') {
-            handleUpdateProperty({
-                ...target,
-                occupiedUnits: Math.min(target.units, target.occupiedUnits + 1)
-            });
-        }
-    };
-
-    const handleUpdateLeaseStatus = (id: string, nextStatus: LeaseStatus) => {
-        const target = leases.find(l => l.id === id);
-        setLeases(prev => prev.map(l => l.id === id ? { ...l, status: nextStatus } : l));
-
-        if (target) {
-            const prop = properties.find(p => p.id === target.propertyId);
-            if (prop) {
-                if (nextStatus === 'Active' && target.status !== 'Active') {
-                    handleUpdateProperty({
-                        ...prop,
-                        occupiedUnits: Math.min(prop.units, prop.occupiedUnits + 1)
-                    });
-                } else if (
-                    (nextStatus === 'Expired' || nextStatus === 'Terminated') &&
-                    target.status === 'Active'
-                ) {
-                    handleUpdateProperty({
-                        ...prop,
-                        occupiedUnits: Math.max(0, prop.occupiedUnits - 1)
-                    });
-                }
-            }
-        }
-    };
-
-    const handleDeleteLease = (id: string) => {
-        if (window.confirm('Delete this lease agreement?')) {
-            setLeases(prev => prev.filter(l => l.id !== id));
-        }
-    };
-
-    // ── Payments ───────────────────────────────────────────────────────
-
-    const handleAddPayment = (newPay: Payment) => {
-        setPayments(prev => [newPay, ...prev]);
-    };
-
-    const handleUpdatePaymentStatus = (id: string, newStatus: PaymentStatus) => {
-        setPayments(prev => prev.map(p => p.id === id ? { ...p, status: newStatus } : p));
-    };
-
-    const handleDeletePayment = (id: string) => {
-        if (window.confirm('Delete this payment record?')) {
-            setPayments(prev => prev.filter(p => p.id !== id));
-        }
-    };
-
-    // ── Inquiries ──────────────────────────────────────────────────────
-
-    const handleOpenInquiry = (inquiry: Inquiry) => {
-        setSelectedInquiry(inquiry);
-        setIsInquiryModalOpen(true);
-        if (inquiry.status === 'unread') {
-            setInquiries(prev =>
-                prev.map(i => i.id === inquiry.id ? { ...i, status: 'read' as InquiryStatus } : i)
-            );
-        }
-    };
-
-    const handleSendReply = (inquiryId: string, replyText: string) => {
-        const newMsg: ChatMessage = {
-            id: `msg-${Date.now()}`,
-            sender: 'landlord',
-            text: replyText,
-            timestamp: 'Just now'
-        };
-        setInquiries(prev => prev.map(inq => {
-            if (inq.id !== inquiryId) return inq;
-            const updated = {
-                ...inq,
-                status: 'replied' as InquiryStatus,
-                content: replyText,
-                messages: [...inq.messages, newMsg]
-            };
-            setSelectedInquiry(updated);
-            return updated;
-        }));
-    };
-
-    const unreadCount = inquiries.filter(i => i.status === 'unread').length;
 
     return (
         <div className="min-h-screen flex flex-col justify-between bg-slate-50/50">
@@ -299,50 +152,47 @@ export default function LandlordDashboard() {
             <main className="flex-grow pt-10 pb-16 px-6 md:px-16 max-w-7xl mx-auto w-full">
 
 
-                {currentTab === 'dashboard' && (
-                    <>
-                        <div className="flex items-center justify-between mb-8 -mt-4">
-                            <button
-                                onClick={() => navigate('/home')}
-                                className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-brand-primary transition-colors cursor-pointer"
-                            >
-                                <span>←</span>
-                                <span>Back to Home</span>
-                            </button>
-                            <button
-                                onClick={() => {
-                                    clearSession();
-                                    navigate('/login');
-                                }}
-                                className="text-sm font-semibold text-red-500 hover:text-red-600 hover:bg-red-50 px-4 py-2 rounded-lg transition-all cursor-pointer"
-                            >
-                                Log Out
-                            </button>
-                        </div>
-                        <DashboardView
-                            profile={profile}
-                            properties={properties}
-                            leases={leases}
-                            payments={payments}
-                            inquiries={inquiries}
-                            onEditBioClick={() => setIsAccountSettingsOpen(true)}
-                            onAddPropertyClick={() => { setOpenAddModal(true); setCurrentTab('properties'); }}
-                            onAccountSettingsClick={() => setIsAccountSettingsOpen(true)}
-                            onOpenInquiry={handleOpenInquiry}
-                        />
-                    </>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                    <h1 className="text-3xl font-extrabold tracking-tight">Manage Properties</h1>
+                    <button
+                        onClick={() => navigate('/add-property')}
+                        className="flex items-center gap-1.5 h-10 px-4 rounded-xl bg-brand-primary text-white text-sm font-semibold hover:brightness-110 cursor-pointer"
+                    >
+                        <Plus size={16} /> Add property
+                    </button>
+                </div>
+
+                {navState?.updated && (
+                    <div className="mb-6 p-4 rounded-xl text-sm bg-green-50 text-green-800 border border-green-200">
+                        <b>"{navState.updated}"</b> is updated.
+                    </div>
+                )}
+                {navState?.published && (
+                    <div className="mb-6 p-4 rounded-xl text-sm bg-green-50 text-green-800 border border-green-200">
+                        <b>"{navState.published}"</b> is now listed. It starts as Not verified until MySewa checks it.
+                    </div>
                 )}
 
-                {currentTab === 'properties' && (
+                <LandlordOverview
+                    refreshKey={statsVersion}
+                    onAddProperty={() => navigate('/add-property')}
+                    onManageProperties={() => document.getElementById('my-listings')?.scrollIntoView({ behavior: 'smooth' })}
+                />
+
+                <div id="my-listings" className="mt-8 scroll-mt-24">
                     <PropertiesView
                         isAddModalOpenInitially={openAddModal}
                         clearAddModalFlag={() => setOpenAddModal(false)}
+                        onAddClick={() => navigate('/add-property')}
+                        onEditClick={(id) => navigate(`/edit-property/${id}`)}
                         properties={properties}
                         onAddProperty={handleAddProperty}
                         onUpdateProperty={handleUpdateProperty}
                         onDeleteProperty={handleDeleteProperty}
                     />
-                )}
+                </div>
+
+                <LandlordBookings refreshKey={statsVersion} />
 
             </main>
 
@@ -350,26 +200,14 @@ export default function LandlordDashboard() {
 
             {/* Mobile FAB */}
             <button
-                onClick={() => { setOpenAddModal(true); setCurrentTab('properties'); }}
+                onClick={() => navigate('/add-property')}
                 className="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg flex items-center justify-center z-40 active:scale-95"
                 aria-label="Add Property"
             >
                 <Plus size={24} />
             </button>
 
-            <InquiryDetailModal
-                inquiry={selectedInquiry}
-                isOpen={isInquiryModalOpen}
-                onClose={() => { setIsInquiryModalOpen(false); setSelectedInquiry(null); }}
-                onSendReply={handleSendReply}
-            />
 
-            <AccountSettingsModal
-                profile={profile}
-                isOpen={isAccountSettingsOpen}
-                onClose={() => setIsAccountSettingsOpen(false)}
-                onSaveProfile={handleSaveProfile}
-            />
         </div>
     );
 }

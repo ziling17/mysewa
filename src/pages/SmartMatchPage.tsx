@@ -6,6 +6,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Dropdown from '../components/Dropdown';
 import { Sparkles, MapPin, Bed, Bath, ShieldCheck, Loader2, AlertCircle, Lock, ArrowRight, PawPrint, Check } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -28,6 +29,7 @@ interface MatchItem {
     stabilityScore: number;
     verified: boolean;
     image: string;
+    type?: string | null;
     reason: string;
 }
 
@@ -52,6 +54,9 @@ const budgetLabel = (v: number) =>
 const budgetToSend = (v: number) => (v <= BUDGET_MIN ? 200 : v >= BUDGET_MAX ? NO_LIMIT : v);
 
 
+const SAVE_KEY = 'mysewa_smartmatch';
+const HOME_TYPES = ['Condominium', 'Apartment', 'Studio', 'Townhouse', 'Landed House', 'Duplex'];
+
 export default function SmartMatchPage() {
     const navigate = useNavigate();
     const [session] = useState<UserSession | null>(() => {
@@ -64,20 +69,37 @@ export default function SmartMatchPage() {
         }
     });
 
-    const [budget, setBudget] = useState(2500);
-    const [city, setCity] = useState('');
-    const [bedrooms, setBedrooms] = useState(0);
-    const [bathrooms, setBathrooms] = useState(0);
-    const [minSqft, setMinSqft] = useState(0);
-    const [maxSqft, setMaxSqft] = useState(0);
-    const [priorities, setPriorities] = useState<Priority[]>(['safety']);
-    const [pets, setPets] = useState(false);
-    const [notes, setNotes] = useState('');
+    // Remember the form and results while this tab is open (cleared on sign out)
+    const [saved] = useState<any>(() => {
+        try { return JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null') ?? {}; } catch { return {}; }
+    });
+    const [budget, setBudget] = useState<number>(saved.budget ?? 2500);
+    const [city, setCity] = useState<string>(saved.city ?? '');
+    const [bedrooms, setBedrooms] = useState<number>(saved.bedrooms ?? 0);
+    const [bathrooms, setBathrooms] = useState<number>(saved.bathrooms ?? 0);
+    const [minSqft, setMinSqft] = useState<number>(saved.minSqft ?? 0);
+    const [maxSqft, setMaxSqft] = useState<number>(saved.maxSqft ?? 0);
+    const [priorities, setPriorities] = useState<Priority[]>(saved.priorities ?? ['safety']);
+    const [pets, setPets] = useState<boolean>(saved.pets ?? false);
+    const [types, setTypes] = useState<string[]>(saved.types ?? []);
+    const [notes, setNotes] = useState<string>(saved.notes ?? '');
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [results, setResults] = useState<MatchItem[] | null>(null);
-    const [source, setSource] = useState<'ai' | 'rules' | null>(null);
+    const [results, setResults] = useState<MatchItem[] | null>(saved.results ?? null);
+    const [source, setSource] = useState<'ai' | 'rules' | null>(saved.source ?? null);
+
+    useEffect(() => {
+        try {
+            sessionStorage.setItem(SAVE_KEY, JSON.stringify({ budget, city, bedrooms, bathrooms, minSqft, maxSqft, priorities, pets, types, notes, results, source }));
+        } catch { /* storage full or blocked: just do not remember */ }
+    }, [budget, city, bedrooms, bathrooms, minSqft, maxSqft, priorities, pets, types, notes, results, source]);
+
+    const resetForm = () => {
+        setBudget(2500); setCity(''); setBedrooms(0); setBathrooms(0); setMinSqft(0); setMaxSqft(0);
+        setPriorities(['safety']); setPets(false); setTypes([]); setNotes(''); setResults(null); setSource(null); setError(null);
+        try { sessionStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+    };
     const [showSdgHub, setShowSdgHub] = useState(false);
 
     // Smart Match is for signed-in users only
@@ -94,6 +116,7 @@ export default function SmartMatchPage() {
         e.preventDefault();
         setError(null);
         setResults(null);
+        if (window.innerWidth < 1024) setTimeout(() => document.getElementById('sm-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 
         if (minSqft > 0 && maxSqft > 0 && minSqft > maxSqft) {
             setError('The minimum size cannot be bigger than the maximum size.');
@@ -113,13 +136,14 @@ export default function SmartMatchPage() {
             const res = await fetch('/api/match', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ budget: budgetToSend(budget), city, bedrooms, bathrooms, minSqft, maxSqft, priorities, pets, notes }),
+                body: JSON.stringify({ budget: budgetToSend(budget), city, types, bedrooms, bathrooms, minSqft, maxSqft, priorities, pets, notes }),
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok) {
                 setError(json.error || 'Something went wrong. Please try again.');
             } else {
                 setResults(json.matches ?? []);
+                if (window.innerWidth < 1024) setTimeout(() => document.getElementById('sm-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
                 setSource(json.source ?? null);
             }
         } catch {
@@ -141,20 +165,16 @@ export default function SmartMatchPage() {
                 showRegister={false}
             />
 
-            <main className="flex-grow w-full max-w-6xl mx-auto px-4 md:px-10 py-10 space-y-10">
+            <main className="flex-grow w-full max-w-7xl mx-auto px-4 md:px-8 py-10 space-y-8">
                 <section className="space-y-3">
-                    <div className="inline-flex items-center gap-1.5 bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-bold">
-                        <Sparkles size={14} /> AI Smart Match
-                    </div>
                     <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">Find homes that fit you</h1>
-                    <p className="text-on-surface-variant max-w-2xl">
-                        Tell us what you need. Our AI looks at the homes on MySewa and picks the best ones for you, with a short reason for each.
-                    </p>
                 </section>
 
-                <section className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
+                <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
                     {/* Preferences form */}
-                    <form onSubmit={handleSubmit} className="lg:col-span-2 bg-white border border-outline-variant/40 rounded-2xl p-6 space-y-5 shadow-sm">
+                    <form onSubmit={handleSubmit} className="bg-white border border-outline-variant/40 rounded-2xl p-6 md:p-8 shadow-sm space-y-8">
+                        <div className="space-y-6">
+                        <h2 className="text-lg font-bold">What you need</h2>
                         <div className="space-y-2">
                             <div className="flex items-baseline justify-between">
                                 <label htmlFor="sm-budget" className="text-sm font-semibold">Monthly budget</label>
@@ -170,14 +190,14 @@ export default function SmartMatchPage() {
                                 onChange={(e) => setBudget(Number(e.target.value))}
                                 className="w-full accent-[var(--color-primary,#0040a1)] cursor-pointer"
                             />
-                            <div className="flex justify-between text-[11px] text-slate-400">
+                            <div className="flex justify-between text-[11px] text-slate-500">
                                 <span>Below RM 200</span>
                                 <span>RM 10,000+</span>
                             </div>
                         </div>
 
                         <div className="space-y-1.5">
-                            <label htmlFor="sm-city" className="text-sm font-semibold">Area <span className="font-normal text-slate-400">(optional)</span></label>
+                            <label htmlFor="sm-city" className="text-sm font-semibold">Area <span className="font-normal text-slate-500">(optional)</span></label>
                             <input
                                 id="sm-city"
                                 type="text"
@@ -189,41 +209,50 @@ export default function SmartMatchPage() {
                             />
                         </div>
 
+                        <div className="space-y-1.5">
+                            <span className="text-sm font-semibold">Home type <span className="font-normal text-slate-500">(pick any)</span></span>
+                            <div className="flex flex-wrap gap-2" role="group" aria-label="Home type">
+                                <button type="button" aria-pressed={types.length === 0} onClick={() => setTypes([])}
+                                    className={`h-9 px-3.5 rounded-full border text-sm font-medium cursor-pointer transition-colors ${types.length === 0 ? 'border-primary bg-primary/5 text-primary' : 'border-outline-variant/50 hover:border-primary/40'}`}>
+                                    Any type
+                                </button>
+                                {HOME_TYPES.map((t) => {
+                                    const on = types.includes(t);
+                                    return (
+                                        <button key={t} type="button" aria-pressed={on}
+                                            onClick={() => setTypes((prev) => (on ? prev.filter((x) => x !== t) : [...prev, t]))}
+                                            className={`h-9 px-3.5 rounded-full border text-sm font-medium cursor-pointer transition-colors flex items-center gap-1 ${on ? 'border-primary bg-primary/5 text-primary' : 'border-outline-variant/50 hover:border-primary/40'}`}>
+                                            {on && <Check size={13} />} {t}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                                <label htmlFor="sm-beds" className="text-sm font-semibold">Bedrooms</label>
-                                <select id="sm-beds" value={bedrooms} onChange={(e) => setBedrooms(Number(e.target.value))} className={inputClass}>
-                                    <option value={0}>Any</option>
-                                    <option value={1}>1</option>
-                                    <option value={2}>2</option>
-                                    <option value={3}>3</option>
-                                    <option value={4}>4+</option>
-                                </select>
+                                <label htmlFor="sm-beds" className="text-sm font-semibold block">Bedrooms</label>
+                                <Dropdown id="sm-beds" value={String(bedrooms)} onChange={(v) => setBedrooms(Number(v))} className={`${inputClass} text-left`} options={[{ value: '0', label: 'Any' }, { value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }, { value: '4', label: '4+' }]} />
                             </div>
                             <div className="space-y-1.5">
-                                <label htmlFor="sm-baths" className="text-sm font-semibold">Bathrooms</label>
-                                <select id="sm-baths" value={bathrooms} onChange={(e) => setBathrooms(Number(e.target.value))} className={inputClass}>
-                                    <option value={0}>Any</option>
-                                    <option value={1}>1</option>
-                                    <option value={2}>2</option>
-                                    <option value={3}>3+</option>
-                                </select>
+                                <label htmlFor="sm-baths" className="text-sm font-semibold block">Bathrooms</label>
+                                <Dropdown id="sm-baths" value={String(bathrooms)} onChange={(v) => setBathrooms(Number(v))} className={`${inputClass} text-left`} options={[{ value: '0', label: 'Any' }, { value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3+' }]} />
                             </div>
                         </div>
 
                         <div className="space-y-1.5">
-                            <span className="text-sm font-semibold">Size (sqft) <span className="font-normal text-slate-400">(optional)</span></span>
+                            <span className="text-sm font-semibold">Size (sqft) <span className="font-normal text-slate-500">(optional)</span></span>
                             <div className="flex items-center gap-2">
-                                <select aria-label="Minimum size" value={minSqft} onChange={(e) => setMinSqft(Number(e.target.value))} className={inputClass}>
-                                    {SIZE_FROM.map((v) => <option key={v} value={v}>{v ? `From ${v.toLocaleString()}` : 'Any min'}</option>)}
-                                </select>
-                                <span className="text-slate-400">–</span>
-                                <select aria-label="Maximum size" value={maxSqft} onChange={(e) => setMaxSqft(Number(e.target.value))} className={inputClass}>
-                                    {SIZE_TO.map((v) => <option key={v} value={v}>{v ? `To ${v.toLocaleString()}` : 'Any max'}</option>)}
-                                </select>
+                                <div className="flex-1"><Dropdown id="sm-min-size" value={String(minSqft)} onChange={(v) => setMinSqft(Number(v))} className={inputClass} options={SIZE_FROM.map((v) => ({ value: String(v), label: v ? `From ${v.toLocaleString()}` : 'Any min' }))} /></div>
+                                <span className="text-slate-500">–</span>
+                                <div className="flex-1"><Dropdown id="sm-max-size" value={String(maxSqft)} onChange={(v) => setMaxSqft(Number(v))} className={inputClass} options={SIZE_TO.map((v) => ({ value: String(v), label: v ? `To ${v.toLocaleString()}` : 'Any max' }))} /></div>
                             </div>
                         </div>
 
+                        </div>
+
+                        <div className="space-y-6 pt-8 border-t border-slate-100">
+                        <h2 className="text-lg font-bold">What you care about</h2>
                         <label className="flex items-start gap-3 p-3 rounded-xl border border-outline-variant/50 cursor-pointer hover:border-primary/40">
                             <input type="checkbox" checked={pets} onChange={(e) => setPets(e.target.checked)} className="mt-0.5 w-4 h-4 accent-blue-600" />
                             <span className="text-sm">
@@ -233,7 +262,7 @@ export default function SmartMatchPage() {
                         </label>
 
                         <div className="space-y-1.5">
-                            <span className="text-sm font-semibold">What matters most? <span className="font-normal text-slate-400">(pick any)</span></span>
+                            <span className="text-sm font-semibold">What matters most? <span className="font-normal text-slate-500">(pick any)</span></span>
                             <div className="grid grid-cols-3 gap-2">
                                 {PRIORITIES.map((p) => {
                                     const on = priorities.includes(p.value);
@@ -255,7 +284,7 @@ export default function SmartMatchPage() {
                         </div>
 
                         <div className="space-y-1.5">
-                            <label htmlFor="sm-notes" className="text-sm font-semibold">Anything else? <span className="font-normal text-slate-400">(optional)</span></label>
+                            <label htmlFor="sm-notes" className="text-sm font-semibold">Anything else? <span className="font-normal text-slate-500">(optional)</span></label>
                             <textarea
                                 id="sm-notes"
                                 rows={3}
@@ -265,34 +294,55 @@ export default function SmartMatchPage() {
                                 placeholder="e.g. near LRT, has a pool, pet friendly"
                                 className="w-full px-4 py-3 bg-white border border-outline-variant rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary resize-none"
                             />
-                            <p className="text-[11px] text-slate-400 text-right">{notes.length}/300</p>
+                            <p className="text-[11px] text-slate-500 text-right">{notes.length}/300</p>
                         </div>
 
+                        <div className="flex gap-3">
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full h-12 bg-primary text-on-primary rounded-xl font-semibold text-sm flex items-center justify-center gap-2 hover:brightness-110 disabled:opacity-60 cursor-pointer"
+                            className="flex-1 h-12 bg-primary text-on-primary rounded-xl font-semibold text-sm flex items-center justify-center gap-2 hover:brightness-110 disabled:opacity-60 cursor-pointer"
                         >
                             {loading ? <><Loader2 size={18} className="animate-spin" /> Finding your matches...</> : <><Sparkles size={18} /> Find my match</>}
                         </button>
+                            <button type="button" onClick={resetForm} disabled={loading}
+                                className="h-12 px-5 border border-outline-variant rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 cursor-pointer">
+                                Clear
+                            </button>
+                        </div>
 
                         <p className="text-[11px] text-slate-500 flex gap-1.5 leading-relaxed">
                             <Lock size={13} className="shrink-0 mt-0.5" />
                             Only your preferences above are sent to Google Gemini. Your name and email are never shared.
                         </p>
+                        </div>
                     </form>
 
                     {/* Results */}
-                    <div className="lg:col-span-3 space-y-4">
+                    <div id="sm-results" className="space-y-4 scroll-mt-24 lg:sticky lg:top-24">
                         {error && (
                             <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm flex gap-2">
                                 <AlertCircle size={18} className="shrink-0" /> {error}
                             </div>
                         )}
 
+
                         {!results && !loading && !error && (
-                            <div className="bg-white border border-dashed border-outline-variant rounded-2xl p-10 text-center text-sm text-slate-500">
-                                Fill in the form and press <b>Find my match</b>. It takes a few seconds.
+                            <div className="bg-white border border-outline-variant/40 rounded-2xl p-6 md:p-8 shadow-sm space-y-5">
+                                <h2 className="text-lg font-bold flex items-center gap-2"><Sparkles size={18} className="text-primary" /> How it works</h2>
+                                <ol className="space-y-4 text-sm">
+                                    {[
+                                        ['Tell us what you need', 'Budget, area, home type, rooms and what matters most to you.'],
+                                        ['We check real homes', 'Only homes on MySewa that fit your budget, type and pets are kept.'],
+                                        ['AI picks your best 5', 'Gemini ranks them and explains in one line why each fits you.'],
+                                    ].map(([t, d], i) => (
+                                        <li key={t} className="flex gap-3">
+                                            <span className="w-7 h-7 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                                            <span><span className="font-semibold block">{t}</span><span className="text-slate-500">{d}</span></span>
+                                        </li>
+                                    ))}
+                                </ol>
+                                <p className="text-sm text-slate-500 border-t border-slate-100 pt-4">Your matches will show here after you press <b>Find my match</b>.</p>
                             </div>
                         )}
 
@@ -317,10 +367,13 @@ export default function SmartMatchPage() {
                                         </span>
                                     )}
                                 </div>
+                                {source !== 'ai' && (
+                                    <p className="text-xs text-slate-500">The AI is busy right now, so these homes are ranked by your budget, area and rooms. Try again in a minute for AI picks.</p>
+                                )}
 
                                 {results.length === 0 ? (
                                     <div className="bg-white border border-outline-variant/40 rounded-2xl p-8 text-center text-sm text-slate-500">
-                                        No homes fit this budget yet. Try a higher budget or leave the area empty.
+                                        No homes fit yet. Try a higher budget, another home type, or leave the area empty.
                                     </div>
                                 ) : (
                                     results.map((m, i) => (
@@ -329,30 +382,31 @@ export default function SmartMatchPage() {
                                             onClick={() => navigate(`/property/${m.id}`)}
                                             className="bg-white border border-outline-variant/40 rounded-2xl overflow-hidden flex flex-col sm:flex-row shadow-sm hover:shadow-md transition-all cursor-pointer"
                                         >
-                                            <div className="sm:w-48 h-40 sm:h-auto bg-slate-100 shrink-0 relative">
+                                            <div className="sm:w-40 h-40 sm:h-auto bg-slate-100 shrink-0 relative">
                                                 {m.image && <img src={m.image} alt={m.name} className="w-full h-full object-cover" />}
                                                 <span className="absolute top-2 left-2 bg-white/95 text-xs font-extrabold px-2 py-0.5 rounded-full shadow">#{i + 1}</span>
                                             </div>
-                                            <div className="p-4 flex-1 space-y-2">
+                                            <div className="p-4 flex-1 min-w-0 space-y-2">
                                                 <div className="flex items-start justify-between gap-3">
                                                     <div className="min-w-0">
-                                                        <h3 className="font-bold flex items-center gap-1.5 truncate">
-                                                            {m.name}
+                                                        <h3 className="font-bold flex items-center gap-1.5 min-w-0">
+                                                            <span className="truncate">{m.name}</span>
                                                             {m.verified && <ShieldCheck size={16} className="text-primary shrink-0" aria-label="Verified" />}
                                                         </h3>
-                                                        <p className="text-xs text-slate-500 flex items-center gap-1 truncate"><MapPin size={12} /> {m.location}</p>
+                                                        <p className="text-xs text-slate-500 flex items-center gap-1 min-w-0"><MapPin size={12} className="shrink-0" /> <span className="truncate">{m.location}</span></p>
                                                     </div>
-                                                    <span className="shrink-0 text-sm font-extrabold text-primary bg-primary/10 px-2.5 py-1 rounded-lg">{m.score}% match</span>
+                                                    <span className="shrink-0 text-xs font-extrabold text-primary bg-primary/10 px-2 py-1 rounded-lg whitespace-nowrap">{m.score}% match</span>
                                                 </div>
                                                 <p className="text-sm text-on-surface bg-surface-container-low rounded-lg px-3 py-2 flex gap-2">
                                                     <Sparkles size={14} className="text-primary shrink-0 mt-0.5" /> {m.reason}
                                                 </p>
                                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                                                     <span className="font-bold text-primary text-sm">{formatRM(m.rent)}<span className="font-normal text-slate-500"> /month</span></span>
+                                                    {m.type && <span className="font-medium text-slate-600">{m.type}</span>}
                                                     <span className="flex items-center gap-1"><Bed size={13} /> {m.bedrooms}</span>
                                                     <span className="flex items-center gap-1"><Bath size={13} /> {m.bathrooms}</span>
                                                     <span>Stability {m.stabilityScore}</span>
-                                                    <span className="ml-auto flex items-center gap-1 text-primary font-semibold">View <ArrowRight size={13} /></span>
+                                                    <span className="ml-auto flex items-center gap-1 text-primary font-semibold whitespace-nowrap">View <ArrowRight size={13} /></span>
                                                 </div>
                                             </div>
                                         </div>

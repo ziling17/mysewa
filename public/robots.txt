@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /tenant-dashboard
+Disallow: /landlord-dashboard
+Disallow: /messages
+Disallow: /checkout
+Disallow: /receipt/
+Sitemap: https://mysewa-my.vercel.app/sitemap.xml

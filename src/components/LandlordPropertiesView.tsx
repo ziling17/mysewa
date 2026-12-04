@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Plus, Filter, Key, Home, Trash2, Edit3, Settings, Calendar, ListFilter, Users, Check, MapPin } from 'lucide-react';
-import { Property, PropertyType, PropertyStatus } from '../types';
+import { ManagedProperty as Property, PropertyType, PropertyStatus } from '../types';
 
 interface PropertiesViewProps {
   properties: Property[];
@@ -9,6 +9,8 @@ interface PropertiesViewProps {
   onDeleteProperty: (id: string) => void;
   isAddModalOpenInitially: boolean;
   clearAddModalFlag: () => void;
+  onAddClick?: () => void; // when set, "Add Property" opens the full Add a Property page
+  onEditClick?: (id: string) => void; // when set, Edit opens the full Edit Property page
 }
 
 export default function PropertiesView({
@@ -17,7 +19,9 @@ export default function PropertiesView({
   onUpdateProperty,
   onDeleteProperty,
   isAddModalOpenInitially,
-  clearAddModalFlag
+  clearAddModalFlag,
+  onAddClick,
+  onEditClick
 }: PropertiesViewProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('All');
@@ -156,7 +160,7 @@ export default function PropertiesView({
       {/* Search and Filters Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 rounded-2xl border border-gray-100 shadow-3xs">
         <div className="relative flex-1 w-full max-w-md">
-          <Search size={18} className="absolute left-3.5 top-3 text-gray-400" />
+          <Search size={18} className="absolute left-3.5 top-3 text-slate-500" />
           <input
             id="property-search-input"
             type="text"
@@ -198,13 +202,15 @@ export default function PropertiesView({
             </select>
           </div>
 
+          {!onAddClick && (
           <button
             id="prop-filter-add-btn"
-            onClick={handleOpenAddModal}
+            onClick={onAddClick ?? handleOpenAddModal}
             className="ml-auto md:ml-0 flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition-all shadow-xs cursor-pointer"
           >
             <Plus size={16} /> Add Property
           </button>
+          )}
         </div>
       </div>
 
@@ -241,8 +247,8 @@ export default function PropertiesView({
                 <h4 className="font-bold text-lg text-slate-900 group-hover:text-blue-600 transition-colors">
                   {prop.name}
                 </h4>
-                <p className="text-xs text-gray-400 font-medium flex items-center gap-1 mt-1">
-                  <MapPin size={12} className="text-gray-400" />
+                <p className="text-xs text-slate-500 font-medium flex items-center gap-1 mt-1">
+                  <MapPin size={12} className="text-slate-500" />
                   {prop.address}
                 </p>
                 <p className="text-sm text-gray-500 mt-3 line-clamp-2 leading-relaxed">
@@ -254,11 +260,11 @@ export default function PropertiesView({
               <div className="mt-5 border-t border-gray-50 pt-4">
                 <div className="grid grid-cols-2 gap-2 text-xs text-gray-500 mb-3.5">
                   <div className="bg-gray-50/50 p-2 rounded-xl text-center">
-                    <span className="block font-medium text-gray-400">Total Units</span>
+                    <span className="block font-medium text-slate-500">Total Units</span>
                     <span className="text-sm font-bold text-slate-700">{prop.units}</span>
                   </div>
                   <div className="bg-gray-50/50 p-2 rounded-xl text-center">
-                    <span className="block font-medium text-gray-400">Occupied</span>
+                    <span className="block font-medium text-slate-500">Occupied</span>
                     <span className="text-sm font-bold text-blue-600">{prop.occupiedUnits}</span>
                   </div>
                 </div>
@@ -266,14 +272,14 @@ export default function PropertiesView({
                 <div className="flex justify-between items-center bg-blue-50/30 p-2.5 rounded-xl border border-blue-50/20">
                   <div>
                     <span className="text-[10px] text-blue-500 font-bold uppercase tracking-wider block">Monthly Rent</span>
-                    <span className="text-lg font-extrabold text-blue-800">${prop.monthlyRent}</span>
+                    <span className="text-lg font-extrabold text-blue-800">RM {Number(prop.monthlyRent).toLocaleString("en-MY")}</span>
                   </div>
 
                   <div className="flex gap-1.5">
                     <button
                       id={`edit-property-${prop.id}`}
-                      onClick={() => handleOpenEditModal(prop)}
-                      className="p-1.5 text-gray-400 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                      onClick={() => (onEditClick ? onEditClick(prop.id) : handleOpenEditModal(prop))}
+                      className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                       title="Edit details"
                     >
                       <Edit3 size={15} />
@@ -281,7 +287,7 @@ export default function PropertiesView({
                     <button
                       id={`delete-property-${prop.id}`}
                       onClick={() => onDeleteProperty(prop.id)}
-                      className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                      className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
                       title="Delete Property"
                     >
                       <Trash2 size={15} />
@@ -294,16 +300,30 @@ export default function PropertiesView({
         ))}
 
         {filteredProperties.length === 0 && (
-          <div className="col-span-full py-16 text-center">
-            <Home size={40} className="text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-500 font-medium text-sm">No properties found matching your selection.</p>
-            <button
-              onClick={() => { setSearchTerm(''); setTypeFilter('All'); setStatusFilter('All'); }}
-              className="text-blue-600 text-xs font-semibold mt-2 hover:underline cursor-pointer"
-            >
-              Reset filters
-            </button>
-          </div>
+          properties.length === 0 ? (
+            <div className="col-span-full py-16 text-center space-y-3">
+              <Home size={40} className="text-gray-300 mx-auto" />
+              <p className="font-semibold text-slate-800">You have no listings yet</p>
+              <p className="text-sm text-gray-500">Your first home will start as "Not verified" until MySewa checks it.</p>
+              <button
+                onClick={onAddClick ?? handleOpenAddModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl cursor-pointer"
+              >
+                <Plus size={16} /> Add your first property
+              </button>
+            </div>
+          ) : (
+            <div className="col-span-full py-16 text-center">
+              <Home size={40} className="text-gray-300 mx-auto mb-3" />
+              <p className="text-gray-500 font-medium text-sm">No properties match your search.</p>
+              <button
+                onClick={() => { setSearchTerm(''); setTypeFilter('All'); setStatusFilter('All'); }}
+                className="text-blue-600 text-xs font-semibold mt-2 hover:underline cursor-pointer"
+              >
+                Reset filters
+              </button>
+            </div>
+          )
         )}
       </div>
 
@@ -315,7 +335,7 @@ export default function PropertiesView({
               <h3 className="font-bold text-gray-900 text-lg">Add New Property to Portfolio</h3>
               <button
                 onClick={() => { setIsAddModalOpen(false); if (clearAddModalFlag) clearAddModalFlag(); }}
-                className="p-1 hover:bg-gray-100 rounded-lg text-gray-400 cursor-pointer"
+                className="p-1 hover:bg-gray-100 rounded-lg text-slate-500 cursor-pointer"
               >
                 <XCloseIcon />
               </button>
@@ -492,7 +512,7 @@ export default function PropertiesView({
               <h3 className="font-bold text-gray-900 text-lg">Modify Property Details</h3>
               <button
                 onClick={() => { setIsEditModalOpen(false); setSelectedProp(null); }}
-                className="p-1 hover:bg-gray-100 rounded-lg text-gray-400 cursor-pointer"
+                className="p-1 hover:bg-gray-100 rounded-lg text-slate-500 cursor-pointer"
               >
                 <XCloseIcon />
               </button>

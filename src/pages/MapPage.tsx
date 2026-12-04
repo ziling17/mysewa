@@ -1,648 +1,278 @@
-import React, { useState, useMemo, useEffect, useRef } from "react";
-import { clearSession } from '../utils/sessionUtils';
-import { useNavigate } from "react-router-dom";
-import Header from "../components/Header";
-import Footer from "../components/Footer";
-import MapPropertyCard from "../components/MapPropertyCard";
-import InteractiveMap from "../components/InteractiveMap";
-import MapPropertyDetailModal from "../components/MapPropertyDetailModal";
-import { PROPERTIES } from "../mapData";
-import { Property } from "../types";
-import { motion, AnimatePresence } from "motion/react";
-import {
-    Search, Building, Heart, Calendar, X, UserCheck, CheckCircle2
-} from "lucide-react";
+/**
+ * Map of homes (/map): every home that has a map pin, with price markers.
+ * Filters: search, max rent, bedrooms. "Near me" sorts by distance.
+ * Landlord text (names, addresses) is only shown through React, never put
+ * into map HTML, so it cannot inject code.
+ */
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { Search, LocateFixed, Loader2, MapPin, BedDouble, Bath, ShieldCheck, X, List, Map as MapIcon, ArrowRight } from 'lucide-react';
+import Header from '../components/Header';
+import Footer from '../components/Footer';
+import Dropdown from '../components/Dropdown';
+import { validateSession } from '../utils/sessionUtils';
+import { UserSession } from '../types';
+import { getMapHomes, MapHome } from '../lib/properties';
+import { LatLng, MALAYSIA_CENTER, distanceKm, inMalaysia } from '../lib/location';
+
+const formatRM = (n: number) => new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR', maximumFractionDigits: 0 }).format(n);
+const shortRM = (n: number) => (n >= 1000 ? `RM ${(Math.round(n / 100) / 10).toString()}k` : `RM ${Math.round(n)}`);
+
+const RENT_OPTIONS = [
+  { value: '0', label: 'Any rent' },
+  { value: '500', label: 'Up to RM 500' },
+  { value: '1000', label: 'Up to RM 1,000' },
+  { value: '1500', label: 'Up to RM 1,500' },
+  { value: '2000', label: 'Up to RM 2,000' },
+  { value: '3000', label: 'Up to RM 3,000' },
+  { value: '5000', label: 'Up to RM 5,000' },
+];
+const BED_OPTIONS = [
+  { value: '0', label: 'Any bedrooms' },
+  { value: '1', label: '1+ bedrooms' },
+  { value: '2', label: '2+ bedrooms' },
+  { value: '3', label: '3+ bedrooms' },
+  { value: '4', label: '4+ bedrooms' },
+];
+
+function priceIcon(rent: number, active: boolean) {
+  // Only a number goes into this HTML (no landlord text).
+  return L.divIcon({
+    className: '',
+    html: `<div style="transform:translate(-50%,-100%);display:inline-block;white-space:nowrap;padding:4px 10px;border-radius:999px;font:600 13px Inter,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.25);border:2px solid ${active ? '#1d4ed8' : '#fff'};background:${active ? '#2563eb' : '#fff'};color:${active ? '#fff' : '#0f172a'}">${shortRM(rent)}</div>`,
+    iconSize: [0, 0],
+  });
+}
 
 export default function MapPage() {
-    const navigate = useNavigate();
-    const userProfile = (() => {
-        const saved = localStorage.getItem('mysewa_session');
-        return saved ? JSON.parse(saved) : null;
-    })();
-    // Master properties list state
-    const [properties] = useState<Property[]>(PROPERTIES);
-    const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>("platinum-suites");
-    const [activeTab, setActiveTab] = useState<"search" | "saved" | "bookings">("search");
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const focusId = params.get('home'); // opened from a home's "View Map"
+  const [session] = useState<UserSession | null>(() => {
+    try {
+      const saved = localStorage.getItem('mysewa_session');
+      const parsed = saved ? (JSON.parse(saved) as UserSession) : null;
+      return validateSession(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
 
-    // Search & Filters states
-    const [searchQuery, setSearchQuery] = useState<string>("");
-    const [priceFilter, setPriceFilter] = useState<string>("all"); // "all", "under-2500", "2500-3500", "over-3500"
-    const [typeFilter, setTypeFilter] = useState<string>("all"); // "all", "Condominium", "Service Apartment", "Studio", "Penthouse"
-    const [bedsFilter, setBedsFilter] = useState<string>("all"); // "all", "1", "2", "3"
-    const [verifiedFilter, setVerifiedFilter] = useState<boolean>(false);
+  const [homes, setHomes] = useState<MapHome[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [maxRent, setMaxRent] = useState('0');
+  const [minBeds, setMinBeds] = useState('0');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [me, setMe] = useState<LatLng | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
 
-    // Modal control state
-    const [isDetailsOpen, setIsDetailsOpen] = useState<boolean>(false);
-    const [detailsProperty, setDetailsProperty] = useState<Property | null>(PROPERTIES[0]);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+  const meRef = useRef<L.CircleMarker | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const fittedRef = useRef(false);
 
-    // Dropdown states for filter interactive views (desktop)
-    const [activeDropdown, setActiveDropdown] = useState<string | null>(null); // "price", "type", "beds"
+  useEffect(() => {
+    getMapHomes().then((h) => { setHomes(h); setLoading(false); });
+  }, []);
 
-    // Favorites & Booking persistence tracking (state-only for simplicity/robustness)
-    const [favorites, setFavorites] = useState<string[]>(["platinum-suites", "lucentia-residences"]);
-    const [bookings, setBookings] = useState<Array<{ id: string; property: Property; date: string; time: string; notes: string }>>([
-        {
-            id: "b1",
-            property: PROPERTIES[1], // The OOAK Suites default demo booking
-            date: "2026-06-15",
-            time: "2:00 PM",
-            notes: "Please let us know if parking is available."
-        }
-    ]);
+  const pinned = homes.filter((h) => h.lat != null && h.lng != null);
+  const noPin = homes.length - pinned.length;
 
-    // Auth User state (Simulated but fully responsive with user's genuine metadata)
-    const [user] = useState({
-        email: "dingziling88@gmail.com",
-        name: "Ziling Ding",
-        role: "Verified Tenant",
-        memberSince: "June 2026",
-        avatarUrl: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80"
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = pinned
+      .filter((h) => !q || h.name.toLowerCase().includes(q) || h.address.toLowerCase().includes(q))
+      .filter((h) => maxRent === '0' || h.rent <= Number(maxRent))
+      .filter((h) => h.bedrooms >= Number(minBeds))
+      .map((h) => ({ ...h, km: me ? distanceKm(me, { lat: h.lat!, lng: h.lng! }) : null }));
+    if (me) list.sort((a, b) => (a.km ?? 0) - (b.km ?? 0));
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homes, query, maxRent, minBeds, me]);
+
+  // Create the map once
+  useEffect(() => {
+    if (!boxRef.current || mapRef.current) return;
+    const map = L.map(boxRef.current, { center: [MALAYSIA_CENTER.lat, MALAYSIA_CENTER.lng], zoom: 6 });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    }).addTo(map);
+    layerRef.current = L.layerGroup().addTo(map);
+    map.on('click', () => setSelected(null));
+    mapRef.current = map;
+    const t = setTimeout(() => map.invalidateSize(), 200);
+    return () => { clearTimeout(t); map.remove(); mapRef.current = null; };
+  }, []);
+
+  // Redraw markers when the list or the selection changes
+  useEffect(() => {
+    const map = mapRef.current, layer = layerRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    shown.forEach((h) => {
+      const m = L.marker([h.lat!, h.lng!], { icon: priceIcon(h.rent, h.id === selected), zIndexOffset: h.id === selected ? 1000 : 0, keyboard: true, title: h.name });
+      m.on('click', (e) => { L.DomEvent.stopPropagation(e); setSelected(h.id); });
+      m.addTo(layer);
     });
-    const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState<boolean>(false);
-    const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
-    const [activeBookingNotice, setActiveBookingNotice] = useState<string | null>(null);
+    // First load: zoom to the home we came from, or show all homes
+    if (!fittedRef.current && shown.length) {
+      fittedRef.current = true;
+      const focus = focusId ? shown.find((h) => h.id === focusId) : null;
+      if (focus) {
+        map.setView([focus.lat!, focus.lng!], 15);
+        setSelected(focus.id);
+      } else {
+        map.fitBounds(L.latLngBounds(shown.map((h) => [h.lat!, h.lng!] as [number, number])), { padding: [40, 40], maxZoom: 15 });
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, selected]);
 
-    // Close dropdowns on outer click
-    const dropdownRef = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        function handleClickOutside(event: MouseEvent) {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-                setActiveDropdown(null);
-            }
+  // Keep the selected home in view (map + list)
+  useEffect(() => {
+    if (!selected) return;
+    const h = shown.find((x) => x.id === selected);
+    if (h && mapRef.current) mapRef.current.panTo([h.lat!, h.lng!]);
+    listRef.current?.querySelector(`[data-id="${selected}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+
+  useEffect(() => { mapRef.current?.invalidateSize(); }, [mobileView]);
+
+  const nearMe = () => {
+    setNotice(null);
+    if (!navigator.geolocation) return setNotice('Your browser cannot share location.');
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (!inMalaysia(p)) return setNotice('You seem to be outside Malaysia, so distances are not shown.');
+        setMe(p);
+        const map = mapRef.current;
+        if (map) {
+          meRef.current?.remove();
+          meRef.current = L.circleMarker([p.lat, p.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#16a34a', fillOpacity: 1 }).addTo(map).bindTooltip('You are here');
+          map.setView([p.lat, p.lng], 12);
         }
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
-
-    // Filter properties logic in real-time
-    const filteredProperties = useMemo(() => {
-        return properties.filter((property) => {
-            // 1. Search Query Box (Check area, title, or road location)
-            if (searchQuery.trim() !== "") {
-                const query = searchQuery.toLowerCase();
-                const matchesQuery =
-                    property.title.toLowerCase().includes(query) ||
-                    property.area.toLowerCase().includes(query) ||
-                    property.location.toLowerCase().includes(query);
-                if (!matchesQuery) return false;
-            }
-
-            // 2. Verified filter Checkbox
-            if (verifiedFilter && !property.isVerified) {
-                return false;
-            }
-
-            // 3. Price Filter presets
-            if (priceFilter !== "all") {
-                if (priceFilter === "under-2500" && property.price >= 2500) return false;
-                if (priceFilter === "2500-3500" && (property.price < 2500 || property.price > 3500)) return false;
-                if (priceFilter === "over-3500" && property.price <= 3500) return false;
-            }
-
-            // 4. Property Type Filter
-            if (typeFilter !== "all" && property.propertyType !== typeFilter) {
-                return false;
-            }
-
-            // 5. Beds Filter
-            if (bedsFilter !== "all") {
-                if (bedsFilter === "3" && property.beds < 3) return false;
-                if (bedsFilter !== "3" && property.beds.toString() !== bedsFilter) return false;
-            }
-
-            return true;
-        });
-    }, [properties, searchQuery, priceFilter, typeFilter, bedsFilter, verifiedFilter]);
-
-    // Synchronize selecting property & scrolling card into view (important for list-map integration)
-    const handleSelectPropertyId = (id: string) => {
-        setSelectedPropertyId(id);
-        const cardElement = document.getElementById(`property-card-${id}`);
-        if (cardElement) {
-            cardElement.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
-    };
-
-    // Toggle favorite trigger
-    const handleToggleFavorite = (propertyId: string, event: React.MouseEvent) => {
-        event.stopPropagation();
-        setFavorites((prev) =>
-            prev.includes(propertyId)
-                ? prev.filter((id) => id !== propertyId)
-                : [...prev, propertyId]
-        );
-    };
-
-    // Trigger Detail Viewer
-    const handleOpenDetailModal = (property: Property) => {
-        setDetailsProperty(property);
-        setIsDetailsOpen(true);
-    };
-
-    // Confirm booking scheduler
-    const handleConfirmBooking = (bookingData: { date: string; time: string; notes: string }) => {
-        if (detailsProperty) {
-            const newBooking = {
-                id: `book-${Date.now()}`,
-                property: detailsProperty,
-                date: bookingData.date,
-                time: bookingData.time,
-                notes: bookingData.notes
-            };
-            setBookings((prev) => [newBooking, ...prev]);
-            setActiveBookingNotice(`Successfully requested appointment for ${detailsProperty.title}!`);
-
-            // Auto-dismiss notice
-            setTimeout(() => {
-                setActiveBookingNotice(null);
-            }, 6000);
-        }
-    };
-
-    // Cancel booking
-    const handleCancelBooking = (bookingId: string) => {
-        if (confirm("Are you sure you want to cancel this scheduled property tour?")) {
-            setBookings((prev) => prev.filter((b) => b.id !== bookingId));
-        }
-    };
-
-    return (
-        <div className="flex flex-col w-full h-full bg-[#f8f9ff]">
-
-            {/* GLOBAL HEADINGS BANNER */}
-            {activeBookingNotice && (
-                <div className="bg-emerald-600 text-white py-2.5 px-4 text-center text-xs font-bold leading-normal flex items-center justify-center gap-2 z-50 animate-fade-in relative shadow-md">
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>{activeBookingNotice}</span>
-                    <button onClick={() => setActiveBookingNotice(null)} className="ml-3 font-semibold underline text-[10px]">
-                        Dismiss
-                    </button>
-                </div>
-            )}
-
-            {/* HEADER SECTION LAYOUT */}
-            <Header
-                mode="auth"
-                onNavigate={() => navigate('/home')}
-                activeSection=""
-                userProfile={userProfile}
-                onOpenAuth={() => navigate('/login')}
-                onLogout={() => {
-                    clearSession();
-                    navigate('/');
-                }}
-            />
-
-            {/* MAIN SCREEN INTERACTIVE SPLIT DIVISION */}
-            <main className="flex-grow flex flex-col md:flex-row overflow-hidden w-full h-[calc(100vh-73px)]">
-
-                {/* LEFT COLUMN: FILTER SEARCHES AND RESULTS (approx 40% on desktop) */}
-                <section className="w-full md:w-[420px] lg:w-[480px] xl:w-[500px] bg-white border-r border-[#e6eeff] flex-shrink-0 flex flex-col h-full overflow-hidden">
-
-                    {/* Section Header: Title, Total Results, and Tab Switches (especially on mobile) */}
-                    <div className="p-5 pb-4 border-b border-slate-100 flex-shrink-0 bg-white">
-
-                        {/* Mobile Tab Swapper */}
-                        <div className="flex md:hidden bg-slate-100 p-1 rounded-xl mb-3.5">
-                            <button
-                                onClick={() => setActiveTab("search")}
-                                className={`flex-1 py-1.5 text-center font-bold text-xs rounded-lg transition-all ${activeTab === "search" ? "bg-white text-[#2563eb] shadow-sm" : "text-slate-600"
-                                    }`}
-                            >
-                                Search properties (KL)
-                            </button>
-                            <button
-                                onClick={() => setActiveTab("saved")}
-                                className={`flex-1 py-1.5 text-center font-bold text-xs rounded-lg transition-all ${activeTab === "saved" ? "bg-white text-[#2563eb] shadow-sm" : "text-slate-600"
-                                    }`}
-                            >
-                                Saved ({favorites.length})
-                            </button>
-                            <button
-                                onClick={() => setActiveTab("bookings")}
-                                className={`flex-1 py-1.5 text-center font-bold text-xs rounded-lg transition-all ${activeTab === "bookings" ? "bg-white text-[#2563eb] shadow-sm" : "text-slate-600"
-                                    }`}
-                            >
-                                My Tours
-                            </button>
-                        </div>
-
-                        {/* Results Counters Row */}
-                        <div className="flex items-baseline justify-between mb-3">
-                            <h1 className="font-sans font-extrabold text-[22px] text-slate-900 tracking-tight">
-                                {activeTab === "search" ? "Properties in KL" : activeTab === "saved" ? "Saved Properties" : "My Tour Bookings"}
-                            </h1>
-
-                            <span className="text-[12px] font-bold text-slate-500">
-                                {activeTab === "search"
-                                    ? `${filteredProperties.length} results`
-                                    : activeTab === "saved"
-                                        ? `${favorites.length} saved units`
-                                        : `${bookings.length} active tours`
-                                }
-                            </span>
-                        </div>
-
-                        {/* FLUID FILTER ROW (Only relevant on 'search' tab) */}
-                        {activeTab === "search" && (
-                            <div className="flex flex-wrap items-center gap-2 text-xs">
-                                {/* Price dropdown filter button */}
-                                <div className="relative">
-                                    <button
-                                        onClick={() => setActiveDropdown(activeDropdown === "price" ? null : "price")}
-                                        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg border font-semibold transition-all ${priceFilter !== "all"
-                                            ? "bg-blue-50 border-[#2563eb] text-[#2563eb]"
-                                            : "bg-white border-slate-200 text-slate-700 hover:border-slate-300"
-                                            }`}
-                                    >
-                                        <span>Price</span>
-                                        <span className="text-[10px] text-slate-400">▼</span>
-                                    </button>
-                                    {activeDropdown === "price" && (
-                                        <div className="absolute left-0 mt-1 w-52 bg-white border border-slate-150 rounded-xl shadow-xl p-3.5 z-40 animate-fade-in">
-                                            <span className="block text-[10px] font-bold text-slate-400 uppercase mb-2">Preset Ranges</span>
-                                            <div className="flex flex-col gap-1.5">
-                                                <button
-                                                    onClick={() => { setPriceFilter("all"); setActiveDropdown(null); }}
-                                                    className={`w-full text-left p-1.5 rounded text-xs font-semibold ${priceFilter === "all" ? "bg-blue-50 text-[#2563eb]" : "hover:bg-slate-50"}`}
-                                                >
-                                                    All prices
-                                                </button>
-                                                <button
-                                                    onClick={() => { setPriceFilter("under-2500"); setActiveDropdown(null); }}
-                                                    className={`w-full text-left p-1.5 rounded text-xs font-semibold ${priceFilter === "under-2500" ? "bg-blue-50 text-[#2563eb]" : "hover:bg-slate-50"}`}
-                                                >
-                                                    Under RM 2,500
-                                                </button>
-                                                <button
-                                                    onClick={() => { setPriceFilter("2500-3500"); setActiveDropdown(null); }}
-                                                    className={`w-full text-left p-1.5 rounded text-xs font-semibold ${priceFilter === "2500-3500" ? "bg-blue-50 text-[#2563eb]" : "hover:bg-slate-50"}`}
-                                                >
-                                                    RM 2,500 - RM 3,500
-                                                </button>
-                                                <button
-                                                    onClick={() => { setPriceFilter("over-3500"); setActiveDropdown(null); }}
-                                                    className={`w-full text-left p-1.5 rounded text-xs font-semibold ${priceFilter === "over-3500" ? "bg-blue-50 text-[#2563eb]" : "hover:bg-slate-50"}`}
-                                                >
-                                                    Over RM 3,500
-                                                </button>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Property Type dropdown */}
-                                <div className="relative">
-                                    <button
-                                        onClick={() => setActiveDropdown(activeDropdown === "type" ? null : "type")}
-                                        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg border font-semibold transition-all ${typeFilter !== "all"
-                                            ? "bg-blue-50 border-[#2563eb] text-[#2563eb]"
-                                            : "bg-white border-slate-200 text-slate-700 hover:border-slate-300"
-                                            }`}
-                                    >
-                                        <span>Type</span>
-                                        <span className="text-[10px] text-slate-400">▼</span>
-                                    </button>
-                                    {activeDropdown === "type" && (
-                                        <div className="absolute left-0 mt-1 w-52 bg-white border border-slate-150 rounded-xl shadow-xl p-3.5 z-40 animate-fade-in">
-                                            <span className="block text-[10px] font-bold text-slate-400 uppercase mb-2">Build Type</span>
-                                            <div className="flex flex-col gap-1.5">
-                                                {["all", "Condominium", "Service Apartment", "Studio", "Penthouse"].map((t) => (
-                                                    <button
-                                                        key={t}
-                                                        onClick={() => { setTypeFilter(t); setActiveDropdown(null); }}
-                                                        className={`w-full text-left p-1.5 rounded text-xs font-semibold ${typeFilter === t ? "bg-blue-50 text-[#2563eb]" : "hover:bg-slate-50"}`}
-                                                    >
-                                                        {t === "all" ? "All types" : t}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Beds modifier pill */}
-                                <div className="relative">
-                                    <button
-                                        onClick={() => setActiveDropdown(activeDropdown === "beds" ? null : "beds")}
-                                        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg border font-semibold transition-all ${bedsFilter !== "all"
-                                            ? "bg-blue-50 border-[#2563eb] text-[#2563eb]"
-                                            : "bg-white border-slate-200 text-slate-700 hover:border-slate-300"
-                                            }`}
-                                    >
-                                        <span>Rooms</span>
-                                        <span className="text-[10px] text-slate-400">▼</span>
-                                    </button>
-                                    {activeDropdown === "beds" && (
-                                        <div className="absolute left-0 mt-1 w-52 bg-white border border-slate-150 rounded-xl shadow-xl p-3.5 z-40 animate-fade-in">
-                                            <span className="block text-[10px] font-bold text-slate-400 uppercase mb-2">Beds Spec</span>
-                                            <div className="flex flex-col gap-1.5">
-                                                <button
-                                                    onClick={() => { setBedsFilter("all"); setActiveDropdown(null); }}
-                                                    className={`w-full text-left p-1.5 rounded text-xs font-semibold ${bedsFilter === "all" ? "bg-blue-50 text-[#2563eb]" : "hover:bg-slate-50"}`}
-                                                >
-                                                    Any Room Count
-                                                </button>
-                                                <button
-                                                    onClick={() => { setBedsFilter("1"); setActiveDropdown(null); }}
-                                                    className={`w-full text-left p-1.5 rounded text-xs font-semibold ${bedsFilter === "1" ? "bg-blue-50 text-[#2563eb]" : "hover:bg-slate-50"}`}
-                                                >
-                                                    1 Bedroom
-                                                </button>
-                                                <button
-                                                    onClick={() => { setBedsFilter("2"); setActiveDropdown(null); }}
-                                                    className={`w-full text-left p-1.5 rounded text-xs font-semibold ${bedsFilter === "2" ? "bg-blue-50 text-[#2563eb]" : "hover:bg-slate-50"}`}
-                                                >
-                                                    2 Bedrooms
-                                                </button>
-                                                <button
-                                                    onClick={() => { setBedsFilter("3"); setActiveDropdown(null); }}
-                                                    className={`w-full text-left p-1.5 rounded text-xs font-semibold ${bedsFilter === "3" ? "bg-blue-50 text-[#2563eb]" : "hover:bg-slate-50"}`}
-                                                >
-                                                    3+ Bedrooms
-                                                </button>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Verified Toggle Chip (matches selected/active state in screenshot) */}
-                                <button
-                                    onClick={() => setVerifiedFilter(!verifiedFilter)}
-                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold transition-all cursor-pointer ${verifiedFilter
-                                        ? "bg-[#2563eb]/10 border-[#2563eb] text-[#2563eb]"
-                                        : "bg-[#f8f9ff] hover:bg-slate-50 border-slate-250 text-slate-600 hover:text-slate-800"
-                                        }`}
-                                >
-                                    <span className={`w-2 h-2 rounded-full ${verifiedFilter ? "bg-[#2563eb]" : "bg-slate-300"}`} />
-                                    <span>Verified Escrow Only</span>
-                                </button>
-
-                                {/* Clear all active filters indicator */}
-                                {(priceFilter !== "all" || typeFilter !== "all" || bedsFilter !== "all" || verifiedFilter || searchQuery) && (
-                                    <button
-                                        onClick={() => {
-                                            setPriceFilter("all");
-                                            setTypeFilter("all");
-                                            setBedsFilter("all");
-                                            setVerifiedFilter(false);
-                                            setSearchQuery("");
-                                        }}
-                                        className="text-xs text-[#2563eb] hover:underline hover:text-blue-700 font-bold ml-1"
-                                    >
-                                        Reset
-                                    </button>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* DYNAMIC LIST SCROLLBODY FEED */}
-                    <div className="flex-grow overflow-y-auto p-5 properties-scroll bg-slate-50/55 flex flex-col gap-4">
-
-                        {/* 1. VIEWING SEARCH RESULTS TAB */}
-                        {activeTab === "search" && (
-                            <>
-                                {filteredProperties.length === 0 ? (
-                                    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-                                        <Building className="w-12 h-12 text-slate-300 mb-3" />
-                                        <p className="text-slate-700 font-bold text-sm mb-1">No matching properties found</p>
-                                        <p className="text-xs text-slate-400 max-w-sm mb-4">
-                                            Try adjusting your budget, filters, or geographical keyword search of Kuala Lumpur.
-                                        </p>
-                                        <button
-                                            onClick={() => {
-                                                setPriceFilter("all");
-                                                setTypeFilter("all");
-                                                setBedsFilter("all");
-                                                setVerifiedFilter(false);
-                                                setSearchQuery("");
-                                            }}
-                                            className="bg-blue-50 text-[#2563eb] font-bold text-xs px-4 py-2 rounded-lg border border-blue-100 hover:bg-blue-100 transition-all"
-                                        >
-                                            Clear Filters
-                                        </button>
-                                    </div>
-                                ) : (
-                                    filteredProperties.map((property) => (
-                                        <motion.div
-                                            key={property.id}
-                                            layoutId={`card-container-${property.id}`}
-                                            initial={{ opacity: 0, y: 15 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ duration: 0.3 }}
-                                        >
-                                            <MapPropertyCard
-                                                property={property}
-                                                isSelected={property.id === selectedPropertyId}
-                                                isFavorite={favorites.includes(property.id)}
-                                                onSelect={() => handleSelectPropertyId(property.id)}
-                                                onToggleFavorite={(e) => handleToggleFavorite(property.id, e)}
-                                                onOpenDetails={() => handleOpenDetailModal(property)}
-                                            />
-                                        </motion.div>
-                                    ))
-                                )}
-                            </>
-                        )}
-
-                        {/* 2. VIEWING SAVED BOOKMARKED TAB */}
-                        {activeTab === "saved" && (
-                            <>
-                                {favorites.length === 0 ? (
-                                    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-                                        <Heart className="w-12 h-12 text-slate-300 mb-3" />
-                                        <p className="text-slate-700 font-bold text-sm mb-1">No saved properties yet</p>
-                                        <p className="text-xs text-slate-400 max-w-sm">
-                                            Tap the heart icon on any properties in the search explorer feed to save for later comparison.
-                                        </p>
-                                    </div>
-                                ) : (
-                                    properties
-                                        .filter((p) => favorites.includes(p.id))
-                                        .map((property) => (
-                                            <motion.div
-                                                key={`saved-${property.id}`}
-                                                initial={{ opacity: 0 }}
-                                                animate={{ opacity: 1 }}
-                                            >
-                                                <PropertyCard
-                                                    property={property}
-                                                    isSelected={property.id === selectedPropertyId}
-                                                    isFavorite={true}
-                                                    onSelect={() => handleSelectPropertyId(property.id)}
-                                                    onToggleFavorite={(e) => handleToggleFavorite(property.id, e)}
-                                                    onOpenDetails={() => handleOpenDetailModal(property)}
-                                                />
-                                            </motion.div>
-                                        ))
-                                )}
-                            </>
-                        )}
-
-                        {/* 3. VIEWING ACTIVE TOUR BOOKINGS TAB */}
-                        {activeTab === "bookings" && (
-                            <>
-                                {bookings.length === 0 ? (
-                                    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-                                        <Calendar className="w-12 h-12 text-slate-300 mb-3" />
-                                        <p className="text-slate-700 font-bold text-sm mb-1">No scheduled walkthroughs</p>
-                                        <p className="text-xs text-slate-400 max-w-sm">
-                                            Click "View Details" on individual listings to book custom viewing slots with verified agents.
-                                        </p>
-                                    </div>
-                                ) : (
-                                    bookings.map((booking) => (
-                                        <motion.div
-                                            key={booking.id}
-                                            initial={{ opacity: 0, scale: 0.95 }}
-                                            animate={{ opacity: 1, scale: 1 }}
-                                            className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex flex-col gap-3.5 relative overflow-hidden"
-                                        >
-                                            {/* Top border decoration */}
-                                            <div className="absolute top-0 left-0 right-0 h-1.5 bg-[#2563eb]" />
-
-                                            <div className="flex items-center gap-3.5">
-                                                <img
-                                                    src={booking.property.imageUrl}
-                                                    alt={booking.property.title}
-                                                    className="w-14 h-14 rounded-lg object-cover flex-shrink-0 bg-slate-100 border border-slate-100"
-                                                />
-                                                <div>
-                                                    <span className="text-[10px] text-[#2563eb] font-bold uppercase tracking-wider block">
-                                                        Viewing Tour Confirmed
-                                                    </span>
-                                                    <h4 className="font-sans font-bold text-slate-900 text-[14px]">
-                                                        {booking.property.title}
-                                                    </h4>
-                                                    <span className="text-slate-500 text-[11px] block">{booking.property.area} district</span>
-                                                </div>
-                                            </div>
-
-                                            {/* Details row */}
-                                            <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg text-xs">
-                                                <div>
-                                                    <span className="block text-slate-400 text-[9px] font-bold uppercase">Date Slot</span>
-                                                    <span className="font-bold text-slate-800">{booking.date}</span>
-                                                </div>
-                                                <div>
-                                                    <span className="block text-slate-400 text-[9px] font-bold uppercase">Assigned Time</span>
-                                                    <span className="font-bold text-[#2563eb]">{booking.time}</span>
-                                                </div>
-                                            </div>
-
-                                            {booking.notes && (
-                                                <div className="text-slate-600 text-xs italic bg-slate-50/55 p-2 px-3 rounded border border-slate-100">
-                                                    "{booking.notes}"
-                                                </div>
-                                            )}
-
-                                            {/* Actions */}
-                                            <div className="flex items-center justify-between border-t border-slate-50 pt-3">
-                                                <div className="flex items-center gap-1">
-                                                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                                                    <span className="text-[10.5px] text-emerald-700 font-bold">Awaiting hand-off</span>
-                                                </div>
-                                                <div className="flex items-center gap-2">
-                                                    <button
-                                                        onClick={() => handleCancelBooking(booking.id)}
-                                                        className="text-xs text-rose-500 hover:text-rose-700 font-bold"
-                                                    >
-                                                        Cancel Tour
-                                                    </button>
-                                                    <span className="text-slate-300">|</span>
-                                                    <button
-                                                        onClick={() => handleOpenDetailModal(booking.property)}
-                                                        className="text-xs text-[#2563eb] hover:underline font-bold"
-                                                    >
-                                                        View Specs
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </motion.div>
-                                    ))
-                                )}
-                            </>
-                        )}
-
-                    </div>
-                </section>
-
-                {/* RIGHT COLUMN: INTERACTIVE MAP VIEW COMPONENT (approx 60% on desktop) */}
-                <section className={`flex-grow h-full overflow-hidden p-0 md:p-4.5 bg-[#f8f9ff] ${activeTab !== "search" ? "hidden md:block opacity-65 pointer-events-none" : "block"}`}>
-                    <InteractiveMap
-                        properties={filteredProperties}
-                        selectedPropertyId={selectedPropertyId}
-                        onSelectProperty={handleSelectPropertyId}
-                    />
-                </section>
-
-            </main>
-
-            <Footer onNavigate={() => { }} />
-
-            {/* DETAILED PROPERTY SHEETS INFORMATION MODAL */}
-            <AnimatePresence>
-                {isDetailsOpen && detailsProperty && (
-                    <PropertyDetailModal
-                        property={detailsProperty}
-                        isOpen={isDetailsOpen}
-                        onClose={() => setIsDetailsOpen(false)}
-                        onConfirmBooking={handleConfirmBooking}
-                    />
-                )}
-            </AnimatePresence>
-
-            {/* PRE-REGISTER MODAL */}
-            <AnimatePresence>
-                {isAuthModalOpen && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-                        <motion.div
-                            initial={{ scale: 0.95, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.95, opacity: 0 }}
-                            className="bg-white rounded-2xl border border-slate-100 shadow-2xl p-6.5 max-w-sm w-full text-center relative"
-                        >
-                            <button
-                                onClick={() => setIsAuthModalOpen(false)}
-                                className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 focus:outline-none"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-
-                            <div className="w-12 h-12 rounded-full bg-blue-50 text-[#2563eb] flex items-center justify-center mx-auto mb-3.5 border border-blue-100">
-                                <UserCheck className="w-6 h-6" />
-                            </div>
-
-                            <h2 className="text-[17px] font-sans font-extrabold text-slate-900 mb-1">
-                                Account Status Active
-                            </h2>
-                            <p className="text-xs text-slate-500 leading-relaxed mb-4">
-                                You are registered as **dingziling88@gmail.com**. Your tenant eligibility has been calibrated under MySewa pre-approved credit guidelines score of **94/100**.
-                            </p>
-
-                            <div className="bg-slate-50 text-[11px] p-3 text-left rounded-xl border border-slate-150 mb-4.5">
-                                <div className="flex justify-between items-center mb-1 text-slate-600">
-                                    <span>Name:</span>
-                                    <span className="font-bold text-slate-800">{user.name}</span>
-                                </div>
-                                <div className="flex justify-between items-center text-slate-600">
-                                    <span>Registered:</span>
-                                    <span className="font-bold text-slate-[#2563eb]">{user.memberSince}</span>
-                                </div>
-                            </div>
-
-                            <button
-                                onClick={() => setIsAuthModalOpen(false)}
-                                className="w-full bg-[#2563eb] text-white py-2.5 rounded-xl text-xs font-bold ring-2 ring-blue-100 cursor-pointer"
-                            >
-                                Close Settings
-                            </button>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
-
-        </div>
+      },
+      (err) => { setLocating(false); setNotice(err.code === err.PERMISSION_DENIED ? 'Location permission was blocked. Allow it in your browser to sort homes by distance.' : 'Could not get your location.'); },
+      { enableHighAccuracy: false, timeout: 10000 },
     );
+  };
+
+  const sel = shown.find((h) => h.id === selected) ?? null;
+  const field = 'h-11 w-full px-4 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600';
+
+  return (
+    <div className="min-h-screen bg-surface font-sans text-on-surface flex flex-col">
+      <Header onNavigate={() => navigate(session ? '/home' : '/')} activeSection="" userProfile={session ? { name: session.name, score: 0, role: session.role } : undefined} showRegister={!session} />
+
+      <main className="flex-grow w-full max-w-7xl mx-auto px-4 md:px-6 py-8 space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h1 className="text-3xl font-extrabold tracking-tight">Map</h1>
+          <p className="text-sm text-slate-500">
+            {loading ? 'Loading homes...' : `${shown.length} home${shown.length === 1 ? '' : 's'} on the map`}
+            {!loading && noPin > 0 && <> · <button onClick={() => navigate('/properties')} className="text-blue-700 font-semibold hover:underline cursor-pointer">{noPin} more without a pin</button></>}
+          </p>
+        </div>
+
+        {/* Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_200px_200px_auto] gap-3">
+          <div className="relative">
+            <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name or area, e.g. Batu Pahat" aria-label="Search homes" className={`${field} pl-10`} />
+          </div>
+          <Dropdown id="map-rent" value={maxRent} onChange={setMaxRent} options={RENT_OPTIONS} className={field} />
+          <Dropdown id="map-beds" value={minBeds} onChange={setMinBeds} options={BED_OPTIONS} className={field} />
+          <button onClick={nearMe} disabled={locating} className="h-11 px-4 rounded-xl border border-slate-200 bg-white text-sm font-semibold hover:bg-slate-50 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50">
+            {locating ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />} {me ? 'Sorted by distance' : 'Near me'}
+          </button>
+        </div>
+        {notice && <p className="text-sm text-amber-700">{notice}</p>}
+        {!loading && focusId && homes.some((h) => h.id === focusId) && !pinned.some((h) => h.id === focusId) && (
+          <p className="text-sm text-amber-700">This home is not pinned on the map yet, so it is not shown here.</p>
+        )}
+
+        {/* Phone: switch between map and list */}
+        <div className="flex lg:hidden bg-slate-100 rounded-xl p-1 w-fit text-sm">
+          {(['map', 'list'] as const).map((v) => (
+            <button key={v} onClick={() => setMobileView(v)} className={`h-9 px-4 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer ${mobileView === v ? 'bg-white shadow-sm' : 'text-slate-500'}`}>
+              {v === 'map' ? <MapIcon size={15} /> : <List size={15} />} {v === 'map' ? 'Map' : 'List'}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid lg:grid-cols-[380px_1fr] gap-4 lg:h-[70vh]">
+          {/* List */}
+          <ul ref={listRef} className={`${mobileView === 'list' ? 'block' : 'hidden'} lg:block overflow-y-auto space-y-3 pr-1 max-h-[70vh]`}>
+            {!loading && shown.length === 0 && (
+              <li className="bg-white border border-slate-200 rounded-2xl p-6 text-sm text-slate-500 text-center">
+                {pinned.length === 0 ? 'No homes are pinned on the map yet.' : 'No homes match your filters.'}
+              </li>
+            )}
+            {shown.map((h) => (
+              <li key={h.id} data-id={h.id}>
+                <button onClick={() => { setSelected(h.id); setMobileView('map'); }}
+                  className={`w-full text-left bg-white border rounded-2xl overflow-hidden flex gap-3 p-2.5 cursor-pointer transition-colors ${h.id === selected ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-200 hover:border-slate-300'}`}>
+                  <div className="w-24 h-20 rounded-xl bg-slate-100 overflow-hidden shrink-0">
+                    {h.image && <img src={h.image} alt="" className="w-full h-full object-cover" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm truncate">{h.name}</p>
+                    <p className="text-xs text-slate-500 truncate flex items-center gap-1"><MapPin size={12} className="shrink-0" /> {h.address}</p>
+                    <p className="text-sm font-bold text-blue-700 mt-1">{formatRM(h.rent)}<span className="text-xs font-normal text-slate-500"> /month</span></p>
+                    <p className="text-xs text-slate-500 flex items-center gap-2">
+                      <span className="flex items-center gap-0.5"><BedDouble size={12} /> {h.bedrooms}</span>
+                      <span className="flex items-center gap-0.5"><Bath size={12} /> {h.bathrooms}</span>
+                      {h.km != null && <span className="font-semibold text-green-700">{h.km < 1 ? `${Math.round(h.km * 1000)} m` : `${h.km.toFixed(1)} km`} away</span>}
+                    </p>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {/* Map */}
+          <div className={`${mobileView === 'map' ? 'block' : 'hidden'} lg:block relative h-[65vh] lg:h-full`}>
+            <div ref={boxRef} className="w-full h-full rounded-2xl border border-slate-200 overflow-hidden isolate z-0" role="application" aria-label="Map of homes" />
+
+            {sel && (
+              <div className="absolute left-3 right-3 bottom-3 sm:left-auto sm:w-80 z-10 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+                <button onClick={() => setSelected(null)} aria-label="Close" className="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/95 shadow flex items-center justify-center cursor-pointer z-10"><X size={15} /></button>
+                {sel.image && <img src={sel.image} alt="" className="w-full h-32 object-cover" />}
+                <div className="p-4 space-y-1.5">
+                  <p className="font-bold truncate">{sel.name}</p>
+                  <p className="text-xs text-slate-500 truncate">{sel.address}</p>
+                  <div className="flex items-center justify-between">
+                    <p className="font-bold text-blue-700">{formatRM(sel.rent)}<span className="text-xs font-normal text-slate-500"> /month</span></p>
+                    {sel.score != null && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{sel.score} Score</span>}
+                  </div>
+                  <p className="text-xs text-slate-500 flex items-center gap-2">
+                    {sel.bedrooms} bed · {sel.bathrooms} bath
+                    {sel.verified && <span className="flex items-center gap-0.5 text-green-700"><ShieldCheck size={12} /> Verified</span>}
+                    {sel.status === 'Maintenance' && <span className="text-amber-700">Under maintenance</span>}
+                  </p>
+                  <button onClick={() => navigate(`/property/${sel.id}`)} className="mt-1 w-full h-10 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 cursor-pointer flex items-center justify-center gap-1.5">
+                    View home <ArrowRight size={15} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      <Footer />
+    </div>
+  );
 }

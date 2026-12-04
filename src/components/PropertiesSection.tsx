@@ -82,9 +82,6 @@ export default function PropertiesSection({
             <h2 className="text-3xl font-extrabold tracking-tight text-brand-dark mb-2">
               Verified Homes
             </h2>
-            <p className="text-sm md:text-base text-brand-dark-text">
-              Homes we have checked, sorted by safety score.
-            </p>
           </div>
           
           <div className="flex gap-2 w-full md:w-auto">
