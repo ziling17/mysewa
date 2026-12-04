@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { clearSession } from '../utils/sessionUtils';
 import { Property, Transaction } from '../types';
 import PropertyCard from '../components/PropertyListingCard';
 import PropertyDetailsModal from '../components/PropertyListingDetailModal';
@@ -235,7 +236,7 @@ export default function PropertyListingPage() {
                 })()}
                 onOpenAuth={() => navigate('/login')}
                 onLogout={() => {
-                    localStorage.removeItem('mysewa_session');
+                    clearSession();
                     navigate('/');
                 }}
             />

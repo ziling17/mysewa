@@ -7,7 +7,8 @@ import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, ShieldAlert } from 'lucide-react'; // ✅ removed Building2
 import { UserSession } from '../types';
 import { useNavigate } from 'react-router-dom';
-import { loginUser } from '../utils/userStore';
+import { signIn, signOut } from '../lib/auth';
+import { saveSession } from '../utils/sessionUtils';
 
 interface LoginScreenProps {
   onLoginSuccess: (session: UserSession) => void;
@@ -21,39 +22,48 @@ export default function LoginScreen({ onLoginSuccess, onRegisterClick }: LoginSc
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorStatus, setErrorStatus] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   // ✅ Removed: oauthLoading state
   // ✅ Removed: handleDemoFill function
   // ✅ Removed: handleOAuthClick function
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorStatus(null);
 
-    if (!email || !email.includes('@')) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setErrorStatus('Please enter a valid email address.');
       return;
     }
-    if (password.length < 4) {
-      setErrorStatus('Password must be at least 4 characters long.');
+    if (!password) {
+      setErrorStatus('Please enter your password.');
       return;
     }
 
-    const result = loginUser(email, password, role);
-    if (!result.success || !result.user || !result.token) {
-      setErrorStatus(result.message);
+    setLoading(true);
+    // Password is checked by Supabase Auth on the server (stored as a bcrypt hash).
+    const { session, error } = await signIn(cleanEmail, password);
+    setLoading(false);
+
+    if (error || !session) {
+      // Same message for wrong email or wrong password, so attackers cannot tell which accounts exist.
+      setErrorStatus(
+        error === 'Email not confirmed'
+          ? 'Please confirm your email first. Check your inbox for the link.'
+          : 'Invalid email or password.'
+      );
       return;
     }
 
-    // ✅ token included, onLoginSuccess called only once
-    const session: UserSession = {
-      email: result.user.email,
-      role: result.user.role,
-      name: result.user.name,
-      token: result.token,
-    };
+    if (session.role !== role) {
+      await signOut();
+      setErrorStatus(`This account is registered as a ${session.role}. Please use the ${session.role === 'landlord' ? 'Landlord' : 'Tenant'} tab.`);
+      return;
+    }
 
-    localStorage.setItem('mysewa_session', JSON.stringify(session));
+    saveSession(session);
     onLoginSuccess(session);
 
     const redirectTo = sessionStorage.getItem('redirect_after_login');
@@ -160,8 +170,9 @@ export default function LoginScreen({ onLoginSuccess, onRegisterClick }: LoginSc
             className="w-full h-12 bg-primary text-on-primary rounded-xl font-semibold text-sm shadow-xs hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
             type="submit"
             id="login-submit-btn"
+            disabled={loading}
           >
-            Sign In
+            {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
 

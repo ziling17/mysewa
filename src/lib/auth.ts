@@ -11,7 +11,7 @@ export async function signUp(
   password: string,
   name: string,
   role: UserRole
-): Promise<{ session: UserSession | null; error: string | null }> {
+): Promise<{ session: UserSession | null; needsConfirmation: boolean; error: string | null }> {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -20,11 +20,15 @@ export async function signUp(
     },
   });
 
-  if (error) return { session: null, error: error.message };
-  if (!data.user) return { session: null, error: 'Sign up failed' };
+  if (error) return { session: null, needsConfirmation: false, error: error.message };
+  if (!data.user) return { session: null, needsConfirmation: false, error: 'Sign up failed' };
+
+  // When "Confirm email" is on in Supabase, no session is returned until the link is clicked.
+  if (!data.session) return { session: null, needsConfirmation: true, error: null };
 
   return {
-    session: { email, name, role },
+    session: { email, name, role, token: data.session.access_token },
+    needsConfirmation: false,
     error: null,
   };
 }
@@ -42,7 +46,12 @@ export async function signIn(
   if (!profile) return { session: null, error: 'Profile not found' };
 
   return {
-    session: { email: profile.email, name: profile.name, role: profile.role },
+    session: {
+      email: profile.email,
+      name: profile.name,
+      role: profile.role,
+      token: data.session?.access_token ?? '',
+    },
     error: null,
   };
 }
@@ -57,13 +66,18 @@ export async function getCurrentUserId(): Promise<string | null> {
 }
 
 export async function getCurrentSession(): Promise<UserSession | null> {
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return null;
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) return null;
 
-  const profile = await getUserProfile(data.user.id);
+  const profile = await getUserProfile(data.session.user.id);
   if (!profile) return null;
 
-  return { email: profile.email, name: profile.name, role: profile.role };
+  return {
+    email: profile.email,
+    name: profile.name,
+    role: profile.role,
+    token: data.session.access_token,
+  };
 }
 
 // ----------------------------------------------------------------

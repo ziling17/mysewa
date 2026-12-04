@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { clearSession } from '../utils/sessionUtils';
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Gallery from "../components/Gallery";
@@ -110,7 +111,7 @@ export default function PropertyDetailPage() {
                 userProfile={userProfile}
                 onOpenAuth={() => navigate('/login')}
                 onLogout={() => {
-                    localStorage.removeItem('mysewa_session');
+                    clearSession();
                     navigate('/');
                 }}
             />

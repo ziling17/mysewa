@@ -6,7 +6,7 @@ import LoginScreen from '../components/LoginScreen';
 import Sdg9Hub from '../components/SDG9Hub';
 import { UserSession } from '../types';
 import { useNavigate } from 'react-router-dom';
-import { validateSession } from '../utils/sessionUtils';
+import { validateSession, clearSession } from '../utils/sessionUtils';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -28,14 +28,13 @@ export default function LoginPage() {
     if (saved) {
       const parsed = JSON.parse(saved);
       if (!validateSession(parsed)) {
-        localStorage.removeItem('mysewa_session');
+        clearSession();
       }
     }
   }, []);
 
   const handleLoginSuccess = (userSession: UserSession) => {
     setSession(userSession);
-    localStorage.setItem('mysewa_session', JSON.stringify(userSession));
     if (userSession.role === 'tenant') {
       navigate('/tenant-dashboard');
     } else {
@@ -45,7 +44,7 @@ export default function LoginPage() {
 
   const handleLogout = () => {
     setSession(null);
-    localStorage.removeItem('mysewa_session');
+    clearSession();
   };
 
   return (

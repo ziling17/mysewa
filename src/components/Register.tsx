@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Compass, Eye, EyeOff, User, Building } from 'lucide-react';
 import { UserRole } from '../types';
-import { registerUser } from '../utils/userStore';
+import { signUp, signOut } from '../lib/auth';
 
 interface RegisterProps {
     onRegisterSuccess: (name: string, email: string, role: UserRole) => void;
@@ -16,21 +16,28 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }: Regis
     const [showPassword, setShowPassword] = useState(false);
     const [agreeTerms, setAgreeTerms] = useState(false);
     const [error, setError] = useState('');
+    const [info, setInfo] = useState('');
+    const [loading, setLoading] = useState(false);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
+        setInfo('');
 
-        if (!name.trim()) {
-            setError('Please enter your full name');
+        const cleanName = name.trim();
+        const cleanEmail = email.trim().toLowerCase();
+
+        if (!cleanName || cleanName.length > 100) {
+            setError('Please enter your full name (max 100 characters)');
             return;
         }
-        if (!email.trim() || !email.includes('@')) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
             setError('Please enter a valid email address');
             return;
         }
-        if (password.length < 6) {
-            setError('Password must be at least 6 characters long');
+        // Password policy: at least 8 characters with a letter and a number
+        if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+            setError('Password must be at least 8 characters and include a letter and a number');
             return;
         }
         if (!agreeTerms) {
@@ -38,13 +45,22 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }: Regis
             return;
         }
 
-        const result = registerUser({ name, email: email.toLowerCase(), password, role });
-        if (!result.success) {
-            setError(result.message);
+        setLoading(true);
+        const result = await signUp(cleanEmail, password, cleanName, role);
+        setLoading(false);
+
+        if (result.error) {
+            setError(result.error);
+            return;
+        }
+        if (result.needsConfirmation) {
+            setInfo('Account created. Please check your email and click the confirmation link, then log in.');
             return;
         }
 
-        onRegisterSuccess(name, email, role);
+        // Account created and signed in; sign out so the user logs in with the role tab.
+        await signOut();
+        onRegisterSuccess(cleanName, cleanEmail, role);
     };
 
     return (
@@ -113,6 +129,12 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }: Regis
                 {error && (
                     <div id="error-alert" className="mb-5 p-4 bg-brand-error-container/50 border border-brand-error text-brand-error text-sm rounded-xl">
                         {error}
+                    </div>
+                )}
+
+                {info && (
+                    <div id="info-alert" className="mb-5 p-4 bg-green-50 border border-green-600 text-green-700 text-sm rounded-xl">
+                        {info}
                     </div>
                 )}
 
@@ -215,8 +237,9 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }: Regis
                     <button
                         className="w-full h-12 bg-brand-primary text-white font-semibold text-sm rounded-2xl shadow-sm hover:bg-brand-primary-container hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 mt-4 cursor-pointer flex items-center justify-center gap-2"
                         type="submit"
+                        disabled={loading}
                     >
-                        Create Account
+                        {loading ? 'Creating account...' : 'Create Account'}
                     </button>
                 </form>
 

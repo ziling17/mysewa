@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { clearSession } from '../utils/sessionUtils';
 import { useState, useEffect, useMemo, FormEvent } from 'react';
 import {
     Home, Compass, Search, Building2, ChevronLeft, ChevronRight, Star, ShieldCheck, CheckCircle2,
@@ -316,7 +317,7 @@ export default function RentalHistory() {
                 userProfile={userProfile ? { name: userProfile.name, score: 0, role: userProfile.role } : null}
                 onOpenAuth={() => navigate('/login')}
                 onLogout={() => {
-                    localStorage.removeItem('mysewa_session');
+                    clearSession();
                     navigate('/login');
                 }}
             />

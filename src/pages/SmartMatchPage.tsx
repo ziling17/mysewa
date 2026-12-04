@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useState } from "react";
+import { clearSession } from '../utils/sessionUtils';
 import Header from "../components/Header";
 import SmartMatchHero from "../components/SmartMatchHero";
 import BentoGrid from "../components/BentoGrid";
@@ -56,7 +57,7 @@ export default function SmartMatchPage() {
                     userProfile={userProfile}
                     onOpenAuth={() => navigate('/login')}
                     onLogout={() => {
-                        localStorage.removeItem('mysewa_session');
+                        clearSession();
                         navigate('/');
                     }}
                 />

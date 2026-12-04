@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import { clearSession } from '../utils/sessionUtils';
 import { useNavigate } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -187,7 +188,7 @@ export default function MapPage() {
                 userProfile={userProfile}
                 onOpenAuth={() => navigate('/login')}
                 onLogout={() => {
-                    localStorage.removeItem('mysewa_session');
+                    clearSession();
                     navigate('/');
                 }}
             />

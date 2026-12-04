@@ -4,6 +4,7 @@
  */
 
 import { useState } from "react";
+import { clearSession } from '../utils/sessionUtils';
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Shield } from "lucide-react";
 import Header from "../components/Header";
@@ -164,7 +165,7 @@ export default function PaymentPage() {
                 userProfile={userProfile}
                 onOpenAuth={() => navigate('/login')}
                 onLogout={() => {
-                    localStorage.removeItem('mysewa_session');
+                    clearSession();
                     navigate('/');
                 }}
             />
