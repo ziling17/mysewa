@@ -42,6 +42,7 @@ export interface DBProperty {
   is_verified: boolean;
   sdg_aligned: boolean;
   transit_friendly: boolean;
+  pet_friendly: boolean;
   stability_score: number | null;
   rating: number | null;
   reviews_count: number;

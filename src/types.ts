@@ -344,6 +344,8 @@ export interface Property {
   description: string;
   amenities: string[];
   yearBuilt: number;
+  petFriendly?: boolean;
+  transitFriendly?: boolean;
 }
 
 export interface Lease {

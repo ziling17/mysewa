@@ -60,6 +60,8 @@ function toLandlordProperty(row: DBPropertyFull): Property {
         description: row.description ?? '',
         amenities: (row.property_amenities ?? []).map((pa) => pa.amenities?.name).filter((n): n is string => !!n),
         yearBuilt: row.year_built ?? 0,
+        petFriendly: row.pet_friendly ?? false,
+        transitFriendly: row.transit_friendly ?? false,
     } as unknown as Property;
 }
 
@@ -77,6 +79,8 @@ function toPropertyInput(p: Property): PropertyInput {
         status: p.status as PropertyInput['status'],
         description: p.description,
         year_built: p.yearBuilt ? Number(p.yearBuilt) : null,
+        pet_friendly: !!(p as any).petFriendly,
+        transit_friendly: !!(p as any).transitFriendly,
     };
 }
 

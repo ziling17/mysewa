@@ -40,6 +40,8 @@ export default function PropertiesView({
   const [formDesc, setFormDesc] = useState('');
   const [formAmenities, setFormAmenities] = useState('');
   const [formYearBuilt, setFormYearBuilt] = useState(2020);
+  const [formPets, setFormPets] = useState(false);
+  const [formTransit, setFormTransit] = useState(false);
 
   if (isAddModalOpenInitially && !isAddModalOpen) {
     setIsAddModalOpen(true);
@@ -67,6 +69,8 @@ export default function PropertiesView({
     setFormDesc('');
     setFormAmenities('');
     setFormYearBuilt(2020);
+    setFormPets(false);
+    setFormTransit(false);
   };
 
   const handleOpenAddModal = () => {
@@ -88,6 +92,8 @@ export default function PropertiesView({
     setFormDesc(prop.description);
     setFormAmenities(prop.amenities.join(', '));
     setFormYearBuilt(prop.yearBuilt);
+    setFormPets(!!(prop as any).petFriendly);
+    setFormTransit(!!(prop as any).transitFriendly);
     setIsEditModalOpen(true);
     setSelectedProp(prop);
   };
@@ -108,7 +114,9 @@ export default function PropertiesView({
       image: formImage || 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80',
       description: formDesc || 'A gorgeous property registered on MySewa, located in prime sector with premium features.',
       amenities: formAmenities ? formAmenities.split(',').map(a => a.trim()) : ['High Speed Wifi', 'Modern Kitchen'],
-      yearBuilt: Number(formYearBuilt)
+      yearBuilt: Number(formYearBuilt),
+      petFriendly: formPets,
+      transitFriendly: formTransit
     };
 
     onAddProperty(newProp);
@@ -132,7 +140,9 @@ export default function PropertiesView({
       image: formImage,
       description: formDesc,
       amenities: formAmenities ? formAmenities.split(',').map(a => a.trim()) : [],
-      yearBuilt: Number(formYearBuilt)
+      yearBuilt: Number(formYearBuilt),
+      petFriendly: formPets,
+      transitFriendly: formTransit
     };
 
     onUpdateProperty(updated);
@@ -430,6 +440,18 @@ export default function PropertiesView({
                 />
               </div>
 
+
+              <div className="flex flex-wrap gap-5">
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="checkbox" checked={formPets} onChange={(e) => setFormPets(e.target.checked)} className="w-4 h-4 accent-blue-600" />
+                  Pets allowed
+                </label>
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="checkbox" checked={formTransit} onChange={(e) => setFormTransit(e.target.checked)} className="w-4 h-4 accent-blue-600" />
+                  Near public transport (LRT / MRT / bus)
+                </label>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Marketing Description</label>
                 <textarea
@@ -588,6 +610,18 @@ export default function PropertiesView({
                   onChange={(e) => setFormAmenities(e.target.value)}
                   className="w-full text-sm rounded-xl border border-gray-200 p-2.5 focus:border-blue-500 outline-none"
                 />
+              </div>
+
+
+              <div className="flex flex-wrap gap-5">
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="checkbox" checked={formPets} onChange={(e) => setFormPets(e.target.checked)} className="w-4 h-4 accent-blue-600" />
+                  Pets allowed
+                </label>
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="checkbox" checked={formTransit} onChange={(e) => setFormTransit(e.target.checked)} className="w-4 h-4 accent-blue-600" />
+                  Near public transport (LRT / MRT / bus)
+                </label>
               </div>
 
               <div>
