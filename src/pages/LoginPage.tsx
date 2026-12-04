@@ -35,11 +35,7 @@ export default function LoginPage() {
 
   const handleLoginSuccess = (userSession: UserSession) => {
     setSession(userSession);
-    if (userSession.role === 'tenant') {
-      navigate('/tenant-dashboard');
-    } else {
-      navigate('/landlord-dashboard');
-    }
+    // Where to go next is decided in LoginScreen (tenant -> /home, landlord -> dashboard)
   };
 
   const handleLogout = () => {

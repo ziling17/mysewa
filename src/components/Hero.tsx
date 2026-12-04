@@ -37,7 +37,7 @@ export default function Hero({ onSearchSubmit, onBrowseClick, onLoginClick, user
           <div className="inline-flex items-center gap-1.5 bg-brand-light-blue py-1.5 px-3.5 rounded-full mb-6 border border-brand-border shadow-sm animate-fade-in">
             <ShieldCheck className="w-4 h-4 text-brand-primary" />
             <span className="text-[11px] font-bold tracking-wider text-brand-primary uppercase">
-              MALAYSIA'S MOST SECURE RENTAL PLATFORM
+              SAFE RENTALS IN MALAYSIA
             </span>
           </div>
 
@@ -49,7 +49,7 @@ export default function Hero({ onSearchSubmit, onBrowseClick, onLoginClick, user
 
           {/* Supporting Pitch */}
           <p className="text-base md:text-[18px] text-brand-dark-text leading-relaxed mb-8 max-w-lg font-medium">
-            Smart Rental Matching & Stability System designed to reduce friction, assure structural security, and bring full financial transparency to your lease agreement.
+            Find a home that fits your budget. We check every listing and show you all the costs up front, so there are no surprises.
           </p>
 
           {/* Quick Search and CTA container */}
@@ -60,7 +60,7 @@ export default function Hero({ onSearchSubmit, onBrowseClick, onLoginClick, user
                 <input
                   type="text"
                   name="quickSearch"
-                  placeholder="Enter location (e.g. Bangsar, Penang)..."
+                  placeholder="Search by area, e.g. Bangsar or Penang"
                   className="w-full bg-white text-brand-dark font-sans placeholder:text-brand-dark-text/50 h-12 pl-11 pr-4 rounded-xl border border-brand-border shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/40 focus:border-brand-primary transition-all text-sm"
                   id="hero-search-input"
                 />
@@ -107,7 +107,7 @@ export default function Hero({ onSearchSubmit, onBrowseClick, onLoginClick, user
             </div>
 
             <p className="text-sm font-semibold text-brand-dark-text">
-              <span className="font-extrabold text-brand-dark text-[15px]">5,000+</span> Tenants matched this month
+              <span className="font-extrabold text-brand-dark text-[15px]">5,000+</span> Tenants who found a home this month
             </p>
           </div>
 

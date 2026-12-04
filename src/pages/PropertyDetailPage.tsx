@@ -8,7 +8,8 @@ import ReviewsList from "../components/ReviewsList";
 import MatchConfigurator from "../components/MatchConfigurator";
 import BookingCard from "../components/BookingCard";
 import LucideIcon from "../components/LucideIcon";
-import { DETAIL_PROPERTIES } from "../detailData";
+import { getProperties } from "../lib/properties";
+import { mapDBPropertyToDetailProperty } from "../lib/mappers";
 import React, { useState, useMemo, useEffect } from "react";
 import { useParams } from 'react-router-dom';
 import { DetailProperty, MatchingInputs, CategoryRatings, DetailReview } from "../types";
@@ -16,13 +17,25 @@ import { DetailProperty, MatchingInputs, CategoryRatings, DetailReview } from ".
 export default function PropertyDetailPage() {
     const navigate = useNavigate();
     const { id } = useParams();
-    const [activePropertyId, setActivePropertyId] = useState<string>(id || "skyline-penthouse");
+    const [activePropertyId, setActivePropertyId] = useState<string>(id || "");
     useEffect(() => {
         if (id) {
             localStorage.setItem('last_property_id', id);
         }
     }, [id]);
-    const [properties, setProperties] = useState<DetailProperty[]>(DETAIL_PROPERTIES);
+    const [properties, setProperties] = useState<DetailProperty[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    // Load listings from the Supabase database
+    useEffect(() => {
+        getProperties().then((rows) => {
+            setProperties(rows.map(mapDBPropertyToDetailProperty));
+            setLoading(false);
+        });
+    }, []);
+    useEffect(() => {
+        if (id) setActivePropertyId(id);
+    }, [id]);
     const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
     const [matchingInputs, setMatchingInputs] = useState<MatchingInputs>({
         klccCommuteMins: 12,
@@ -37,6 +50,14 @@ export default function PropertyDetailPage() {
     const activeProperty = useMemo(() => {
         return properties.find((p) => p.id === activePropertyId) || properties[0];
     }, [properties, activePropertyId]);
+
+    if (!activeProperty) {
+        return (
+            <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">
+                {loading ? 'Loading property...' : 'Property not found.'}
+            </div>
+        );
+    }
 
     const isSaved = savedIds.has(activeProperty.id);
 
@@ -75,7 +96,6 @@ export default function PropertyDetailPage() {
                         ...p,
                         reviews: updatedReviews,
                         categoryRatings: updatedRatings,
-                        metrics: { ...p.metrics, stability: Math.min(100, p.metrics.stability + 1) },
                     };
                 }
                 return p;

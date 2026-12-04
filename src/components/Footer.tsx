@@ -43,7 +43,7 @@ export default function Footer({ onSdgClick, onLinkClick }: FooterProps) {
             MySewa
           </div>
           <p className="text-xs text-on-surface-variant max-w-xs">
-            © 2024 MySewa. Aligned with SDG 9: Industry, Innovation and Infrastructure.
+            © 2026 MySewa. Supports UN SDG 9: Industry, Innovation and Infrastructure.
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-6">

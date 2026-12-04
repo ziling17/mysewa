@@ -72,33 +72,6 @@ export default function Header({
         {/* DESKTOP NAVIGATION CONTENT                                 */}
         {/* ========================================================= */}
 
-        {/* 1. Landing Page Navigation (3 items) */}
-        {isLandingPage && (
-          <div className="hidden md:flex items-center gap-8">
-            <button
-              onClick={() => { onNavigate('properties'); document.getElementById('properties-section')?.scrollIntoView({ behavior: 'smooth' }); }}
-              className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${activeSection === 'properties' ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary hover:border-brand-primary/40'}`}
-              id="nav-search-properties"
-            >
-              Properties
-            </button>
-            <button
-              onClick={() => { onNavigate('calculator'); document.getElementById('stability-calculator-section')?.scrollIntoView({ behavior: 'smooth' }); }}
-              className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${activeSection === 'calculator' ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary hover:border-brand-primary/40'}`}
-              id="nav-stability-calculator"
-            >
-              Calculate Stability
-            </button>
-            <button
-              onClick={() => { onNavigate('wizard'); document.getElementById('match-wizard-section')?.scrollIntoView({ behavior: 'smooth' }); }}
-              className={`font-semibold text-[15px] pb-1 transition-all border-b-2 cursor-pointer ${activeSection === 'wizard' ? 'text-brand-primary border-brand-primary' : 'text-brand-dark-text border-transparent hover:text-brand-primary hover:border-brand-primary/40'}`}
-              id="nav-smart-matching"
-            >
-              Smart Matching
-            </button>
-          </div>
-        )}
-
         {/* 2. Tenant Dashboard Navigation (2 items) */}
         {isDashboardPage && (
           <div className="hidden md:flex items-center gap-8">
@@ -233,30 +206,6 @@ export default function Header({
       {mobileMenuOpen && (
         <div className="md:hidden bg-white border-t border-brand-border/50 py-4 px-6 animate-fade-in shadow-inner">
           <div className="flex flex-col gap-4">
-
-            {/* Mobile Landing Page items */}
-            {isLandingPage && (
-              <>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); document.getElementById('properties-section')?.scrollIntoView({ behavior: 'smooth' }); }}
-                  className="text-left font-bold text-brand-dark hover:text-brand-primary py-1"
-                >
-                  Search Properties
-                </button>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); document.getElementById('match-wizard-section')?.scrollIntoView({ behavior: 'smooth' }); }}
-                  className="text-left font-bold text-brand-dark hover:text-brand-primary py-1"
-                >
-                  Smart Matching Wizard
-                </button>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); document.getElementById('stability-calculator-section')?.scrollIntoView({ behavior: 'smooth' }); }}
-                  className="text-left font-bold text-brand-dark hover:text-brand-primary py-1"
-                >
-                  Calculate Stability Score
-                </button>
-              </>
-            )}
 
             {/* Mobile Dashboard items */}
             {isDashboardPage && (

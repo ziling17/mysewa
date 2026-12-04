@@ -1,13 +1,7 @@
 import { Cpu, HeartHandshake, BadgeCheck, ShieldCheck, Milestone, Landmark, HelpCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 
-interface FeaturesProps {
-  userStabilityScore: number | null;
-  onNavigateToCalculator: () => void;
-}
-
-export default function Features({ userStabilityScore, onNavigateToCalculator }: FeaturesProps) {
-  const currentRating = userStabilityScore !== null ? userStabilityScore : 98.2;
+export default function Features() {
 
   return (
     <section className="py-20 bg-white" id="features-section">
@@ -16,10 +10,10 @@ export default function Features({ userStabilityScore, onNavigateToCalculator }:
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-16">
           <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-brand-dark mb-4">
-            A systematic approach to living
+            Renting made simple
           </h2>
           <p className="text-base text-brand-dark-text leading-relaxed">
-            We leverage data-centric verified profiles to ensure every match is built on a foundation of absolute reliability and financial precision.
+            We check landlords and listings, so you can rent with confidence.
           </p>
         </div>
 
@@ -36,7 +30,7 @@ export default function Features({ userStabilityScore, onNavigateToCalculator }:
                 Smart Matching
               </h3>
               <p className="text-sm md:text-base text-brand-dark-text leading-relaxed">
-                Our AI-driven engine analyzes over 20+ preference markers to connect the right tenants with the ideal properties, reducing vacancy times by 40%.
+                Tell us your budget, area and needs. After you log in, we show you the homes that fit you best.
               </p>
             </div>
             
@@ -59,32 +53,20 @@ export default function Features({ userStabilityScore, onNavigateToCalculator }:
                 Stability Score
               </h3>
               <p className="text-xs md:text-sm text-[#574500] leading-relaxed">
-                A proprietary metric calculating financial reliability, transaction promptness, and rental history to foster trust immediately.
+                Each home gets a score out of 100. A higher score means a safer rental. It is worked out automatically from three checks:
               </p>
             </div>
 
-            <div className="mt-6 bg-white/40 p-4 rounded-xl backdrop-blur-sm border border-white/50 space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-[#4e3d00]">
-                  {userStabilityScore !== null ? 'Your Score' : 'Reliability Rating'}
+            <div className="mt-6 flex flex-wrap gap-2">
+              {['Verified listing', 'Fair deposit', 'Tenant reviews'].map((check) => (
+                <span
+                  key={check}
+                  className="inline-flex items-center gap-1 bg-white/50 border border-white/60 text-[#4e3d00] text-xs font-semibold px-2.5 py-1 rounded-full"
+                >
+                  <BadgeCheck className="w-3.5 h-3.5" />
+                  {check}
                 </span>
-                <span className="text-xs font-extrabold text-[#4e3d00]">
-                  {currentRating}%
-                </span>
-              </div>
-              <div className="w-full bg-[#4e3d00]/10 h-2.5 rounded-full overflow-hidden">
-                <div 
-                  className="bg-[#735c00] h-full rounded-full transition-all duration-1000"
-                  style={{ width: `${currentRating}%` }}
-                />
-              </div>
-              
-              <button 
-                onClick={onNavigateToCalculator}
-                className="text-[10px] font-bold text-[#4e3d00] hover:underline flex items-center gap-1 pt-1 ml-auto cursor-pointer"
-              >
-                {userStabilityScore !== null ? 'Recalculate Score →' : 'Calculate your score →'}
-              </button>
+              ))}
             </div>
           </div>
 
@@ -98,14 +80,14 @@ export default function Features({ userStabilityScore, onNavigateToCalculator }:
                 Trusted Rentals
               </h3>
               <p className="text-xs md:text-sm text-white/80 leading-relaxed">
-                Every property listed on MySewa undergoes an exclusive, rigorous 5-point verification process by our ground team, ensuring what is shown is exactly what you get.
+                Look for the Verified badge. It means the listing has been checked, so what you see is what you get.
               </p>
             </div>
 
             <div className="mt-8 pt-4 border-t border-white/10 flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-brand-yellow" />
               <span className="text-[11px] font-bold text-white/90 tracking-wide uppercase">
-                Housing Authority Aligned
+                Clear and fair rental terms
               </span>
             </div>
           </div>
@@ -122,10 +104,10 @@ export default function Features({ userStabilityScore, onNavigateToCalculator }:
                 </h3>
               </div>
               <h4 className="text-xl md:text-2xl font-bold text-brand-dark tracking-tight">
-                Building Resilient Infrastructure
+                Better renting through technology
               </h4>
               <p className="text-sm md:text-base text-brand-dark-text leading-relaxed">
-                MySewa is dedicated to UN Sustainable Development Goal 9 (Industry, Innovation, and Infrastructure) by completely digitizing the traditional rental economy, securing deposits, and fostering equitable, non-discriminatory housing lease channels across Malaysia.
+                MySewa supports UN Goal 9 (Industry, Innovation and Infrastructure). We bring renting online, help keep deposits safe and give everyone fair access to housing in Malaysia.
               </p>
             </div>
 

@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { MapPin, Bed, Bath, Maximize2, Zap, Search, SlidersHorizontal, ArrowUpDown, X, Check } from 'lucide-react';
 import { Property } from '../types';
-import { PROPERTIES } from '../propertiesData';
+import { getProperties } from '../lib/properties';
+import { mapDBPropertyToProperty } from '../lib/mappers';
 
 interface PropertiesSectionProps {
   onPropertySelect: (property: Property) => void;
@@ -22,18 +23,24 @@ export default function PropertiesSection({
   const [sortBy, setSortBy] = useState<string>('score-desc');
   const [showFilters, setShowFilters] = useState(false);
 
+  // Listings come from the Supabase database
+  const [listings, setListings] = useState<Property[]>([]);
+  useEffect(() => {
+    getProperties().then((rows) => setListings(rows.map(mapDBPropertyToProperty)));
+  }, []);
+
   // Sync keyword from Hero
   const activeSearch = searchKeyword || localSearch;
 
   // Cities extracted dynamically
   const cities = useMemo(() => {
-    const list = new Set(PROPERTIES.map(p => p.city));
+    const list = new Set(listings.map(p => p.city));
     return ['All', ...Array.from(list)];
-  }, []);
+  }, [listings]);
 
   // Filtered and Sorted list
   const filteredProperties = useMemo(() => {
-    return PROPERTIES.filter(prop => {
+    return listings.filter(prop => {
       // Search text match
       const searchTarget = `${prop.name} ${prop.location} ${prop.description} ${prop.amenities.join(' ')}`.toLowerCase();
       const matchesSearch = activeSearch ? searchTarget.includes(activeSearch.toLowerCase()) : true;
@@ -54,7 +61,7 @@ export default function PropertiesSection({
       if (sortBy === 'score-desc') return b.stabilityScore - a.stabilityScore;
       return 0; // default
     });
-  }, [activeSearch, selectedCity, maxPrice, minScore, sortBy]);
+  }, [listings, activeSearch, selectedCity, maxPrice, minScore, sortBy]);
 
   const handleClearAll = () => {
     setLocalSearch('');
@@ -73,10 +80,10 @@ export default function PropertiesSection({
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-10">
           <div>
             <h2 className="text-3xl font-extrabold tracking-tight text-brand-dark mb-2">
-              Featured Verified Properties
+              Verified Homes
             </h2>
             <p className="text-sm md:text-base text-brand-dark-text">
-              Hand-picked residences with certified high stability scores, matching your preferences.
+              Homes we have checked, sorted by safety score.
             </p>
           </div>
           
@@ -105,7 +112,7 @@ export default function PropertiesSection({
                 className="w-full bg-white text-brand-dark font-sans h-11 pl-9 pr-3 rounded-xl border border-brand-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/20"
                 id="properties-sort-select"
               >
-                <option value="score-desc">Top Stability Score</option>
+                <option value="score-desc">Highest Score</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
               </select>
@@ -117,7 +124,7 @@ export default function PropertiesSection({
         {searchKeyword && (
           <div className="mb-6 flex items-center justify-between bg-brand-light-blue py-3 px-5 rounded-xl border border-brand-border">
             <p className="text-xs md:text-sm text-brand-primary font-semibold">
-              Showing active results for locations matching "<span className="underline font-bold">{searchKeyword}</span>"
+              Showing results for "<span className="underline font-bold">{searchKeyword}</span>"
             </p>
             <button 
               onClick={handleClearAll}
@@ -136,7 +143,7 @@ export default function PropertiesSection({
             {/* Search Input Filter */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-brand-dark uppercase tracking-wider block">
-                Refine Search
+                Filters
               </label>
               <div className="relative">
                 <Search className="w-4 h-4 text-brand-dark-text/50 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -144,7 +151,7 @@ export default function PropertiesSection({
                   type="text"
                   value={localSearch}
                   onChange={(e) => setLocalSearch(e.target.value)}
-                  placeholder="Keyword, beds, condo..."
+                  placeholder="Search, e.g. condo or 2 beds"
                   className="w-full bg-white text-brand-dark placeholder:text-brand-dark-text/40 h-10 pl-9 pr-3 rounded-xl border border-brand-border text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20"
                   id="filter-refine-input"
                 />
@@ -154,7 +161,7 @@ export default function PropertiesSection({
             {/* City Selection Tab */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-brand-dark uppercase tracking-wider block">
-                State / Location
+                Location
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {cities.map(cty => (
@@ -177,7 +184,7 @@ export default function PropertiesSection({
             <div className="space-y-2">
               <div className="flex justify-between items-center text-xs">
                 <span className="font-bold text-brand-dark uppercase tracking-wider">
-                  Max Monthly Rental
+                  Max Rent per Month
                 </span>
                 <span className="font-extrabold text-brand-primary text-sm">
                   RM {maxPrice.toLocaleString()}
@@ -203,7 +210,7 @@ export default function PropertiesSection({
             {/* Minimum Stability Requirement Filter */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-brand-dark uppercase tracking-wider block">
-                Verification Rating
+                Minimum Score
               </label>
               <div className="flex gap-2">
                 {[0, 92, 95, 98].map(score => (
@@ -318,9 +325,9 @@ export default function PropertiesSection({
           /* Empty State */
           <div className="text-center py-16 bg-white rounded-2xl border border-brand-border/50 max-w-xl mx-auto space-y-4 shadow-sm">
             <SlidersHorizontal className="w-12 h-12 text-brand-dark-text/40 mx-auto" />
-            <h3 className="text-lg font-bold text-brand-dark">No properties match your current filters</h3>
+            <h3 className="text-lg font-bold text-brand-dark">No homes match your filters</h3>
             <p className="text-sm text-brand-dark-text max-w-sm mx-auto">
-              Try extending your rental budget limit, selecting another location, or lowering your stability score criteria.
+              Try a higher budget, another area or a lower minimum score.
             </p>
             <button
               onClick={handleClearAll}

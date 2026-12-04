@@ -36,7 +36,7 @@ export default function DashboardView({
 
   // Calculate Monthly Revenue based on properties monthlyRent * occupied units
   const calculatedMonthlyRevenue = (properties.reduce((acc, p) =>
-    p.status === 'Active' ? acc + (p.monthlyRent * (p.occupiedUnits || 1)) : acc, 0) / 1000
+    p.status === 'Occupied' ? acc + (p.monthlyRent * (p.occupiedUnits || 1)) : acc, 0) / 1000
   ).toFixed(1);
 
   // Unread inquiries count

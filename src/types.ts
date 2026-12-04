@@ -264,6 +264,7 @@ export interface RentalBooking {
 // Landlord Dashboard Types
 export type PropertyStatus = 'Vacant' | 'Occupied' | 'Maintenance';
 export type PropertyTypeValue = 'Condominium' | 'Landed House' | 'Apartment' | 'Studio' | 'Townhouse' | 'Duplex';
+export type PropertyType = PropertyTypeValue;
 
 export interface MaintenanceIssue {
   id: string;

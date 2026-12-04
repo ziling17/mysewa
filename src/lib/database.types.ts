@@ -45,6 +45,9 @@ export interface DBProperty {
   stability_score: number | null;
   rating: number | null;
   reviews_count: number;
+  total_units: number;
+  occupied_units: number;
+  year_built: number | null;
   created_at: string;
   updated_at: string;
 }

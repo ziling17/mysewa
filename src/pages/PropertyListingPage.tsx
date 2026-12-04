@@ -3,7 +3,8 @@ import { clearSession } from '../utils/sessionUtils';
 import { Property, Transaction } from '../types';
 import PropertyCard from '../components/PropertyListingCard';
 import PropertyDetailsModal from '../components/PropertyListingDetailModal';
-import { DETAIL_PROPERTIES } from '../detailData';
+import { getProperties } from '../lib/properties';
+import { mapDBPropertyToDetailProperty } from '../lib/mappers';
 import AICounselorPanel from '../components/AICounselorPanel';
 import AddPropertyModal from '../components/AddPropertyModal';
 import { useSearchParams } from 'react-router-dom';
@@ -62,24 +63,34 @@ export default function PropertyListingPage() {
     // Fetch properties and transactions from full-stack server
     const fetchData = async () => {
         setLoading(true);
-        // Map DetailProperties to match Property type
-        const mockProperties = DETAIL_PROPERTIES.map(p => ({
-            ...p,
-            title: p.name,
-            image: p.images[0],  // 加这行
-            details: p.about.join(' '),
-            state: p.location.split(',').pop()?.trim() || 'Malaysia',
-            type: 'Condo',
-            beds: p.bedrooms,
-            baths: '2',
-            sqft: p.size,
-            price: p.monthlyRent,
-            stabilityScore: p.metrics.stability,
-            landlordName: p.host.name,
-            landlordVerified: p.verified,
-            depositRequired: p.deposit,
-        }));
-        setProperties(mockProperties as any);
+        // Load listings from the Supabase database, then map to the card format
+        const rows = await getProperties();
+        // Database property types -> the filter buttons used on this page
+        const TYPE_LABEL: Record<string, string> = {
+            Condominium: 'Condo', Apartment: 'Apartment', Studio: 'Apartment',
+            Townhouse: 'Terrace', 'Landed House': 'Bungalow', Duplex: 'Bungalow',
+        };
+        const dbProperties = rows.map((row) => {
+            const p = mapDBPropertyToDetailProperty(row);
+            return {
+                ...p,
+                title: p.name,
+                image: p.images[0] ?? '',
+                details: p.about.join(' '),
+                location: row.address ?? p.location,
+                state: row.city || 'Malaysia',
+                type: TYPE_LABEL[row.property_type ?? ''] ?? 'Condo',
+                beds: p.bedrooms,
+                baths: String(row.bathrooms),
+                sqft: p.size,
+                price: p.monthlyRent,
+                stabilityScore: p.metrics.stability,
+                landlordName: p.host.name,
+                landlordVerified: p.verified,
+                depositRequired: p.deposit,
+            };
+        });
+        setProperties(dbProperties as any);
         setLoading(false);
     };
 

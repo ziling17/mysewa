@@ -195,7 +195,7 @@ export function mapDBPropertyToDetailProperty(db: DBPropertyFull): DetailPropert
       superhost: db.users?.is_superhost ?? false,
       description: db.users?.description ?? '',
     },
-    about: db.about ?? [],
+    about: db.about && db.about.length ? db.about : db.description ? [db.description] : [],
     amenities,
     allAmenitiesCount,
     notIncluded,

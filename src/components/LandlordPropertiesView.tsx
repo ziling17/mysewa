@@ -35,7 +35,7 @@ export default function PropertiesView({
   const [formUnits, setFormUnits] = useState(1);
   const [formOccupied, setFormOccupied] = useState(1);
   const [formRent, setFormRent] = useState(1500);
-  const [formStatus, setFormStatus] = useState<PropertyStatus>('Active');
+  const [formStatus, setFormStatus] = useState<PropertyStatus>('Vacant');
   const [formImage, setFormImage] = useState('');
   const [formDesc, setFormDesc] = useState('');
   const [formAmenities, setFormAmenities] = useState('');
@@ -62,7 +62,7 @@ export default function PropertiesView({
     setFormUnits(1);
     setFormOccupied(1);
     setFormRent(1500);
-    setFormStatus('Active');
+    setFormStatus('Vacant');
     setFormImage('');
     setFormDesc('');
     setFormAmenities('');
@@ -79,11 +79,11 @@ export default function PropertiesView({
   const handleOpenEditModal = (prop: Property) => {
     setFormName(prop.name);
     setFormAddress(prop.address);
-    setFormType(prop.type);
+    setFormType(prop.type as unknown as PropertyType);
     setFormUnits(prop.units);
     setFormOccupied(prop.occupiedUnits);
     setFormRent(prop.monthlyRent);
-    setFormStatus(prop.status);
+    setFormStatus(prop.status as unknown as PropertyStatus);
     setFormImage(prop.image);
     setFormDesc(prop.description);
     setFormAmenities(prop.amenities.join(', '));
@@ -100,7 +100,7 @@ export default function PropertiesView({
       id: `prop-${Date.now()}`,
       name: formName,
       address: formAddress,
-      type: formType,
+      type: formType as unknown as Property['type'],
       units: Number(formUnits),
       occupiedUnits: Number(formOccupied),
       monthlyRent: Number(formRent),
@@ -124,7 +124,7 @@ export default function PropertiesView({
       ...selectedProp,
       name: formName,
       address: formAddress,
-      type: formType,
+      type: formType as unknown as Property['type'],
       units: Number(formUnits),
       occupiedUnits: Number(formOccupied),
       monthlyRent: Number(formRent),
@@ -166,11 +166,12 @@ export default function PropertiesView({
               className="appearance-none font-medium text-gray-600 bg-gray-50 border border-gray-200 px-4 py-2.5 rounded-xl cursor-pointer hover:bg-gray-100 outline-none"
             >
               <option value="All">All Types</option>
+              <option value="Condominium">Condominium</option>
               <option value="Apartment">Apartment</option>
-              <option value="Suite">Suite</option>
-              <option value="Condo">Condo</option>
-              <option value="House">House</option>
-              <option value="Commercial">Commercial</option>
+              <option value="Studio">Studio</option>
+              <option value="Townhouse">Townhouse</option>
+              <option value="Landed House">Landed House</option>
+              <option value="Duplex">Duplex</option>
             </select>
           </div>
 
@@ -181,10 +182,9 @@ export default function PropertiesView({
               className="appearance-none font-medium text-gray-600 bg-gray-50 border border-gray-200 px-4 py-2.5 rounded-xl cursor-pointer hover:bg-gray-100 outline-none"
             >
               <option value="All">All Statuses</option>
-              <option value="Active">Active</option>
-              <option value="Under Maintenance">Under Maintenance</option>
               <option value="Vacant">Vacant</option>
-              <option value="Inactive">Inactive</option>
+              <option value="Occupied">Occupied</option>
+              <option value="Maintenance">Maintenance</option>
             </select>
           </div>
 
@@ -217,8 +217,8 @@ export default function PropertiesView({
                 <span className="bg-white/95 text-slate-800 font-bold px-2.5 py-1 rounded-full text-xs shadow-xs uppercase tracking-wider">
                   {prop.type}
                 </span>
-                <span className={`px-2.5 py-1 rounded-full text-xs font-bold text-white shadow-xs ${prop.status === 'Active' ? 'bg-emerald-600' :
-                    prop.status === 'Under Maintenance' ? 'bg-amber-500' : 'bg-red-500'
+                <span className={`px-2.5 py-1 rounded-full text-xs font-bold text-white shadow-xs ${prop.status === 'Occupied' ? 'bg-emerald-600' :
+                    prop.status === 'Maintenance' ? 'bg-amber-500' : 'bg-slate-500'
                   }`}>
                   {prop.status}
                 </span>
@@ -344,11 +344,12 @@ export default function PropertiesView({
                     onChange={(e) => setFormType(e.target.value as PropertyType)}
                     className="w-full text-sm rounded-xl border border-gray-200 p-2.5 focus:border-blue-500 focus:ring-1 focus:ring-blue-100 outline-none cursor-pointer"
                   >
+                    <option value="Condominium">Condominium</option>
                     <option value="Apartment">Apartment</option>
-                    <option value="Suite">Suite</option>
-                    <option value="Condo">Condo</option>
-                    <option value="House">House</option>
-                    <option value="Commercial">Commercial</option>
+                    <option value="Studio">Studio</option>
+                    <option value="Townhouse">Townhouse</option>
+                    <option value="Landed House">Landed House</option>
+                    <option value="Duplex">Duplex</option>
                   </select>
                 </div>
                 <div>
@@ -390,10 +391,9 @@ export default function PropertiesView({
                     onChange={(e) => setFormStatus(e.target.value as PropertyStatus)}
                     className="w-full text-sm rounded-xl border border-gray-200 p-2.5 focus:border-blue-500 outline-none cursor-pointer"
                   >
-                    <option value="Active">Active</option>
-                    <option value="Under Maintenance">Under Maintenance</option>
                     <option value="Vacant">Vacant</option>
-                    <option value="Inactive">Inactive</option>
+                    <option value="Occupied">Occupied</option>
+                    <option value="Maintenance">Maintenance</option>
                   </select>
                 </div>
                 <div>
@@ -507,11 +507,12 @@ export default function PropertiesView({
                     onChange={(e) => setFormType(e.target.value as PropertyType)}
                     className="w-full text-sm rounded-xl border border-gray-200 p-2.5 focus:border-blue-500 outline-none cursor-pointer"
                   >
+                    <option value="Condominium">Condominium</option>
                     <option value="Apartment">Apartment</option>
-                    <option value="Suite">Suite</option>
-                    <option value="Condo">Condo</option>
-                    <option value="House">House</option>
-                    <option value="Commercial">Commercial</option>
+                    <option value="Studio">Studio</option>
+                    <option value="Townhouse">Townhouse</option>
+                    <option value="Landed House">Landed House</option>
+                    <option value="Duplex">Duplex</option>
                   </select>
                 </div>
                 <div>
@@ -552,10 +553,9 @@ export default function PropertiesView({
                     onChange={(e) => setFormStatus(e.target.value as PropertyStatus)}
                     className="w-full text-sm rounded-xl border border-gray-200 p-2.5 focus:border-blue-500 outline-none cursor-pointer"
                   >
-                    <option value="Active">Active</option>
-                    <option value="Under Maintenance">Under Maintenance</option>
                     <option value="Vacant">Vacant</option>
-                    <option value="Inactive">Inactive</option>
+                    <option value="Occupied">Occupied</option>
+                    <option value="Maintenance">Maintenance</option>
                   </select>
                 </div>
                 <div>
