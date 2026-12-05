@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import { MapPin, Bed, Bath, Maximize2, Zap, Search, SlidersHorizontal, ArrowUpDown, X, Check } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { MapPin, Bed, Bath, Maximize2, Zap, Search, SlidersHorizontal, ArrowUpDown, X, Check, ArrowRight } from 'lucide-react';
 import { Property } from '../types';
 import { getProperties } from '../lib/properties';
 import { mapDBPropertyToProperty } from '../lib/mappers';
@@ -15,6 +16,10 @@ export default function PropertiesSection({
   searchKeyword,
   onClearSearch
 }: PropertiesSectionProps) {
+  const navigate = useNavigate();
+  // The landing page only shows a few homes; the full list is on Find homes (/properties)
+  const SHOW = 6;
+
   // Filter States
   const [localSearch, setLocalSearch] = useState('');
   const [selectedCity, setSelectedCity] = useState<string>('All');
@@ -246,7 +251,7 @@ export default function PropertiesSection({
         {/* Properties Grid */}
         {filteredProperties.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredProperties.map((prop) => (
+            {filteredProperties.slice(0, SHOW).map((prop) => (
               <div
                 key={prop.id}
                 onClick={() => onPropertySelect(prop)}
@@ -332,6 +337,19 @@ export default function PropertiesSection({
               id="empty-clear-btn"
             >
               Reset Filters
+            </button>
+          </div>
+        )}
+
+        {filteredProperties.length > SHOW && (
+          <div className="mt-10 flex justify-center">
+            <button
+              onClick={() => navigate('/properties')}
+              className="h-12 px-8 rounded-xl border border-brand-primary text-brand-primary font-bold text-sm bg-white hover:bg-brand-light-blue transition-colors flex items-center gap-2 cursor-pointer"
+              id="browse-more-homes-btn"
+            >
+              Browse more homes
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         )}
