@@ -7,3 +7,6 @@ coverage/
 .env*
 !.env.example
 .env
+
+# Old files kept only on this computer
+_to_delete/

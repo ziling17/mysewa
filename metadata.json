@@ -1,6 +1,8 @@
 {
   "name": "MySewa",
-  "description": "A secure rental dashboard and PropTech matching system aligned with UN SDG 9: Industry, Innovation, and Infrastructure.",
+  "description": "MySewa: safe home rentals in Malaysia, aligned with UN SDG 9 (Industry, Innovation and Infrastructure).",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
