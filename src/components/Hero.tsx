@@ -85,32 +85,6 @@ export default function Hero({ onSearchSubmit, onBrowseClick, onLoginClick, user
             </div>
           </div>
 
-          {/* Trust indicators / Active matched items */}
-          <div className="mt-12 flex items-center gap-6 animate-fade-in-delayed">
-            {/* Avatars collection */}
-            <div className="flex -space-x-3">
-              <img
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuAkRL3hGbiZik5W2UWMs6_ov8gp29Q-0ndeZ6uh2VcrYNDdvq95IM_15CZvAfJV4J53VwcuESKL8UrOxTRSY8g2IvpCfen0lcOiY6M9BS85dkawEFDi20kVWiT6TgssmB9jwFLUKBdlQBBjmLYS-D7Mbr79ycVScV3ZQmeZqu3R_n_JKiX5huLYIbs-qmlk3e8wobH0cGXfW47BTTkZ3TnXjz9T3t4WAn7_OuGDjLYAXO3wPW-Hvik0JewqcgrGgMhAc6RlrtQILx8"
-                alt="Matched User A"
-                className="w-10 h-10 rounded-full border-2 border-white shadow-sm object-cover"
-              />
-              <img
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuArD3QIhRysnhnnL-0_r0F3hu04Z6GwKwgm3_d33Z0cGnH8Dt0gKADFHe-jqSfQb3KppnunYypb1aNYHDE14GzLBT4jEYseaFtXgk4ome0mbM9tionxuARzDTT6hYgYvmOBYayIgrvY5QIDavkbHYekR8aBpNCg2Rh_TtL0ZafMDUSg_ZpX64lgX1L_5cr-nHWFPHtGF61p3e1zzwESbBykJBNixE59FFY0b8z-htJapdyK0wGVmGPQtgoCnq49r5F5M-trcFEg_iU"
-                alt="Matched User B"
-                className="w-10 h-10 rounded-full border-2 border-white shadow-sm object-cover"
-              />
-              <img
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuCbiJefy46Eo-WDksgf2h1XjGMIyIhL83kI8wk6cHYlIwgFPMoztzQdG2gZt7ayI7IaKXfj-r-BmaQiGTt3txcSXYQkeUnSPAwytUGFjUvADkqCEK6eX4d7VMA8RyIK_LE91o9-vMDeLTZ4pbziv5BbNBJzubWI6HnXC2k2YNSa0bwVHFay4srlPLk_w4vaXUieW7eYHi77hL-FzTkltEWOO6NHkJNh0x4_xn8zkfI1WHtxn5l7i7Ia1lh3DPuY4JNbdiSGFo63Mwg"
-                alt="Matched User C"
-                className="w-10 h-10 rounded-full border-2 border-white shadow-sm object-cover"
-              />
-            </div>
-
-            <p className="text-sm font-semibold text-brand-dark-text">
-              <span className="font-extrabold text-brand-dark text-[15px]">5,000+</span> Tenants who found a home this month
-            </p>
-          </div>
-
         </div>
       </div>
     </section>
