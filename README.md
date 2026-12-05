@@ -99,18 +99,6 @@ npm run dev               # opens http://localhost:3000
 
 The site is deployed on **Vercel**. Add the three environment variables in Vercel → Settings → Environment Variables, then push to `main`.
 
-## Team
-
-| Name | Matric no. | Role |
-|---|---|---|
-| Ding Zi Ling | | Developer, presenter |
-| | | |
-| | | |
-| | | |
-| | | |
-
-Section: ____
-
 ---
 
 MySewa is a student project. Payments are demos and no real money is charged.
