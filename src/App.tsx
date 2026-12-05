@@ -1,4 +1,5 @@
-import { Routes, Route } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -16,8 +17,17 @@ import AddProperty from './pages/AddProperty';
 import MessagesPage from './pages/MessagesPage';
 
 export default function App() {
+  const location = useLocation();
+
+  // Start every new page at the top, before it is painted, so pages do not open half-way down.
+  useLayoutEffect(() => {
+    if (!location.hash) window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   return (
-    <Routes>
+    // Keyed by path: each new page fades in instead of appearing with a hard cut.
+    <div key={location.pathname} className="page-enter">
+    <Routes location={location}>
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -35,5 +45,6 @@ export default function App() {
       <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/receipt/:id" element={<ReceiptPage />} />
     </Routes>
+    </div>
   );
 }

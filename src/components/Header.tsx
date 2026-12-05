@@ -5,6 +5,9 @@ import SignOutDialog from './SignOutDialog';
 import { getUnreadCount } from '../lib/messages';
 import { Building2, Building, Menu, X, ChevronDown, UserRound, Power, CalendarCheck, MessageSquare } from 'lucide-react';
 
+// Last unread count, kept between pages so the badge shows straight away on the next page
+let lastUnread = 0;
+
 interface HeaderProps {
   mode?: string;
   onNavigate: (section: string) => void;
@@ -30,12 +33,12 @@ export default function Header({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const [unread, setUnread] = useState(0);
+  const [unread, setUnread] = useState(lastUnread);
 
   // Unread message count (refreshed every minute and whenever messages are read or sent)
   useEffect(() => {
-    if (!userProfile) return;
-    const load = () => getUnreadCount().then(setUnread);
+    if (!userProfile) { lastUnread = 0; return; }
+    const load = () => getUnreadCount().then((n) => { lastUnread = n; setUnread(n); });
     load();
     const timer = setInterval(load, 60000);
     window.addEventListener('mysewa:messages-changed', load);

@@ -48,11 +48,17 @@ export default function LoginScreen({ onLoginSuccess, onRegisterClick }: LoginSc
     setLoading(false);
 
     if (error || !session) {
-      // Same message for wrong email or wrong password, so attackers cannot tell which accounts exist.
+      // Wrong email or wrong password get the same message (attackers cannot tell which accounts exist).
+      // Any other problem (server or database) gets its own message, so it is not mistaken for a wrong password.
+      if (error && !/invalid login credentials/i.test(error) && error !== 'Email not confirmed') console.error('Login error:', error);
       setErrorStatus(
         error === 'Email not confirmed'
           ? 'Please confirm your email first. Check your inbox for the link.'
-          : 'Invalid email or password.'
+          : !error || /invalid login credentials/i.test(error)
+            ? 'Invalid email or password.'
+            : error === 'Profile not found'
+              ? 'Your account has no profile yet. Please contact the MySewa team.'
+              : 'Could not log in right now. Please try again in a moment.'
       );
       return;
     }

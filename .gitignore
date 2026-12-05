@@ -10,3 +10,13 @@ coverage/
 
 # Old files kept only on this computer
 _to_delete/
+
+# Report material and outputs (not part of the website)
+Claude outputs/
+report-figures/
+
+# Demo data scripts: they contain demo account passwords, so keep them off a public repository
+supabase/15_demo_data.sql
+supabase/16_demo_reviews.sql
+supabase/17_demo_messages.sql
+supabase/18_demo_landlord_tenant.sql
